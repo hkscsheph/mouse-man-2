@@ -2,7 +2,7 @@ import { createPixelChase } from './pixel-chase.js';
 import { createStagePhoto, DEFAULT_STAGE_UNIFORM_ENABLED } from './stage/stage-photo.js';
 import { createFrameRateLimiter } from './stage/frame-rate.js';
 import { createScratchSound } from './stage/stage-sound.js';
-import { connectStageWebSocket } from './stage/stage-ws.js';
+import { connectStageSignals } from './stage/stage-ws.js';
 import {
   parseMouseFurColorFromQrText,
   parseMouseIdFromQrText,
@@ -128,6 +128,16 @@ function updateCount() {
 }
 
 const admittedIds = new Set();
+const activeScannedIds = new Set();
+
+function publishStageProgress(event) {
+  stageSignals.send({
+    type: 'stageProgress',
+    in: activeScannedIds.size,
+    remaining: photo.listIds().length,
+    event,
+  });
+}
 
 const photo = createStagePhoto(photoCanvas, {
   idle: true,
@@ -255,7 +265,11 @@ function presentOnStage(fig, participant) {
       const arrived = await photo.playEntrance(fig);
       if (!arrived || ticket !== epoch) return;
       pixel.addMouse(participant.id, participant.traits.fur, { enter: true });
+      if (participant.snapshot) {
+        activeScannedIds.add(participant.id);
+      }
       updateCount();
+      publishStageProgress('admitted');
       setStatus(
         participant.snapshot
           ? `Admitted ${participant.id} (registered face)`
@@ -299,6 +313,8 @@ async function eatOne(message) {
     setStatus('Cat eat ignored — no mice on stage');
     return false;
   }
+  activeScannedIds.delete(targetId);
+  publishStageProgress('eaten');
   setStatus(`Cat ate ${targetId}.`);
   return true;
 }
@@ -342,7 +358,9 @@ function restartStage() {
   pixel.clearMice();
   photo.clearRoster();
   admittedIds.clear();
+  activeScannedIds.clear();
   updateCount();
+  publishStageProgress('reset');
   setStatus('Stage restarted. Waiting for a signal.');
 }
 
@@ -351,6 +369,11 @@ function logStageControl(message) {
 }
 
 function handleStageMessage(message) {
+  if (message?.type === 'stageProgress') return;
+  if (message?.type === 'stageProgressRequest') {
+    publishStageProgress('sync');
+    return;
+  }
   logStageControl(message);
   if (message?.type === 'restartAll') {
     restartStage();
@@ -427,9 +450,14 @@ function handleStageMessage(message) {
   }
 }
 
-connectStageWebSocket((msg) => handleStageMessage(msg), {
-  onStatus: setWsStatus,
+const stageSignals = connectStageSignals({
+  onMessage: handleStageMessage,
+  onStatus(text) {
+    setWsStatus(text);
+    if (text.startsWith('WebSocket connected')) publishStageProgress('sync');
+  },
 });
+publishStageProgress('sync');
 
 let uniformsEnabled = DEFAULT_STAGE_UNIFORM_ENABLED;
 let catScratchFrames = null;

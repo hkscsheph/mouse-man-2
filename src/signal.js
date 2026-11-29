@@ -1,6 +1,7 @@
 import { createFallbackQrScanner, qrFrameReady } from './stage/stage-qr-scanner.js';
 import { resolveSignalOscUrl, SIGNAL_OSC_ROUTES, SIGNAL_OSC_UDP_PORT, STATION_NAMES, signalActionFromOsc, signalControl } from './signal/signal-osc.js';
 import { connectStageSignals } from './stage/stage-ws.js';
+import { listTransferRecords } from './transfer-folder.js';
 
 document.title = 'Stage Signals';
 document.body.classList.add('signal-mode');
@@ -17,6 +18,20 @@ const root = document.createElement('main');
 root.id = 'signal-root';
 root.innerHTML = `
   <h1>Stage signals</h1>
+  <form id="signal-run-form">
+    <label for="signal-duration">Expected duration</label>
+    <div class="signal-duration-control">
+      <input id="signal-duration" type="number" min="1" step="any" value="13" inputmode="decimal">
+      <span aria-hidden="true">min</span>
+    </div>
+    <button type="submit">START! ▶️ (Enter)</button>
+  </form>
+  <section id="signal-run-metrics" aria-label="Show progress">
+    <p>Reg: <output id="signal-reg-count">Loading…</output></p>
+    <p>In: <output id="signal-in-count">0</output></p>
+    <p>Time: <output id="signal-time">Not started</output></p>
+    <p>Eat: <output id="signal-eat-countdown">Not started</output></p>
+  </section>
   <p id="signal-status" role="status" aria-live="polite">Starting camera…</p>
   <p id="signal-ws" role="status">Connecting to the stage…</p>
   <section aria-labelledby="signal-stations-heading">
@@ -93,6 +108,12 @@ document.body.append(root);
 
 const statusEl = root.querySelector('#signal-status');
 const wsEl = root.querySelector('#signal-ws');
+const regCountEl = root.querySelector('#signal-reg-count');
+const inCountEl = root.querySelector('#signal-in-count');
+const timeEl = root.querySelector('#signal-time');
+const eatCountdownEl = root.querySelector('#signal-eat-countdown');
+const runForm = root.querySelector('#signal-run-form');
+const durationInput = root.querySelector('#signal-duration');
 const video = root.querySelector('#signal-cam');
 const ipcamView = root.querySelector('#signal-ipcam');
 const ipcamForm = root.querySelector('#signal-ipcam-form');
@@ -101,6 +122,110 @@ const admitForm = root.querySelector('#signal-admit');
 const admitInput = root.querySelector('#signal-id');
 const SOURCE_KEY = 'signal-camera-source';
 const URL_KEY = 'signal-camera-url';
+let registeredCount = 0;
+let stageInCount = 0;
+let runStartedAt = 0;
+let runDurationMs = 0;
+let eatIntervalMs = 0;
+let nextEatAt = 0;
+let waitingForEat = false;
+let runFinished = false;
+let transferListFailed = false;
+
+function formatClock(totalSeconds) {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainder = seconds % 60;
+  return hours
+    ? `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`
+    : `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`;
+}
+
+async function refreshRegisteredCount() {
+  try {
+    registeredCount = (await listTransferRecords()).length;
+    regCountEl.textContent = String(registeredCount);
+    transferListFailed = false;
+  } catch (error) {
+    if (!transferListFailed) console.error('could not read registered mouse count', error);
+    transferListFailed = true;
+    regCountEl.textContent = 'Unavailable';
+  }
+}
+
+function updateRunMetrics(now = Date.now()) {
+  inCountEl.textContent = String(stageInCount);
+  if (!runStartedAt) {
+    timeEl.textContent = 'Not started';
+    eatCountdownEl.textContent = 'Not started';
+    return;
+  }
+  const elapsedMs = Math.max(0, now - runStartedAt);
+  const remainingMs = Math.max(0, runDurationMs - elapsedMs);
+  timeEl.textContent = `${formatClock(elapsedMs / 1000)} passed / ${formatClock(remainingMs / 1000)} remaining`;
+
+  if (runFinished) {
+    eatCountdownEl.textContent = 'Complete';
+  } else if (waitingForEat) {
+    const untilNextMs = Math.max(0, nextEatAt - now);
+    eatCountdownEl.textContent = `Eating · next in ${formatClock(untilNextMs / 1000)}`;
+  } else if (!eatIntervalMs) {
+    eatCountdownEl.textContent = 'No registrations';
+  } else {
+    const countdown = formatClock(Math.max(0, nextEatAt - now) / 1000);
+    eatCountdownEl.textContent = stageInCount ? countdown : `Waiting for mice · ${countdown}`;
+  }
+
+  if (!runFinished && !waitingForEat && eatIntervalMs && now >= nextEatAt) {
+    if (stageInCount > 0) {
+      waitingForEat = true;
+      nextEatAt += eatIntervalMs;
+      applyAction(signalControl('eat'));
+    } else {
+      const missedIntervals = Math.floor((now - nextEatAt) / eatIntervalMs) + 1;
+      nextEatAt += missedIntervals * eatIntervalMs;
+    }
+  }
+}
+
+runForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const rawMinutes = durationInput.value.trim();
+  const minutes = Number(rawMinutes || durationInput.placeholder || 13);
+  if (!Number.isFinite(minutes) || minutes <= 0) {
+    durationInput.setCustomValidity('Enter a duration greater than zero minutes.');
+    durationInput.reportValidity();
+    return;
+  }
+  durationInput.setCustomValidity('');
+  const startedAt = Date.now();
+  const startButton = runForm.querySelector('button[type="submit"]');
+  startButton.disabled = true;
+  try {
+    await refreshRegisteredCount();
+    if (transferListFailed) {
+      setStatus('Cannot start the timer because the transfer folder is unavailable.');
+      return;
+    }
+    runStartedAt = startedAt;
+    runDurationMs = minutes * 60 * 1000;
+    eatIntervalMs = registeredCount ? runDurationMs / registeredCount : 0;
+    nextEatAt = runStartedAt + eatIntervalMs;
+    waitingForEat = false;
+    runFinished = false;
+    updateRunMetrics();
+    setStatus(`Show timer started for ${minutes} minutes.`);
+  } finally {
+    startButton.disabled = false;
+  }
+});
+
+void refreshRegisteredCount();
+const registeredCountTimer = window.setInterval(() => void refreshRegisteredCount(), 3000);
+window.addEventListener('pagehide', () => window.clearInterval(registeredCountTimer), { once: true });
+const runMetricsTimer = window.setInterval(() => updateRunMetrics(), 250);
+window.addEventListener('pagehide', () => window.clearInterval(runMetricsTimer), { once: true });
 
 function updateStation(name, connected) {
   if (!STATION_NAMES.includes(name)) return;
@@ -122,6 +247,26 @@ function scanStamp(date = new Date()) {
 const signals = connectStageSignals({
   onMessage(message) {
     if (message.type === 'station') updateStation(message.station, message.connected);
+    if (message.type === 'stageProgress') {
+      const previousInCount = stageInCount;
+      stageInCount = message.in;
+      if (message.event === 'eaten') {
+        waitingForEat = false;
+        if (
+          runStartedAt &&
+          !runFinished &&
+          message.remaining === 0
+        ) {
+          runFinished = true;
+          applyAction(signalControl('scratch'));
+        }
+      } else if (message.event === 'reset') {
+        waitingForEat = false;
+      } else if (waitingForEat && stageInCount < previousInCount) {
+        waitingForEat = false;
+      }
+      updateRunMetrics();
+    }
     if (message.type === 'prop' && message.kind === 'box') lightBox();
     if (message.type === 'prop' && (message.kind === 'figure' || message.kind === 'pose')) lightPose();
   },
@@ -134,6 +279,7 @@ const signals = connectStageSignals({
     }
   },
 });
+signals.send({ type: 'stageProgressRequest' });
 
 function send(payload, label) {
   signals.send(payload);

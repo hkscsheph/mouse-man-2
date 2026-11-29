@@ -27,13 +27,16 @@ export function createSignalId(cryptoApi = globalThis.crypto) {
 
 /**
  * @typedef {{
- *   type: 'catEat' | 'catSweep' | 'restartAll' | 'admit' | 'scratch' | 'prop' | 'station' | 'uniform' | 'spriteScale' | 'camera' | 'hud' | 'fps' | 'backgroundEffects' | 'stageBackground',
+ *   type: 'catEat' | 'catSweep' | 'restartAll' | 'admit' | 'scratch' | 'prop' | 'station' | 'uniform' | 'spriteScale' | 'camera' | 'hud' | 'fps' | 'backgroundEffects' | 'stageBackground' | 'stageProgress' | 'stageProgressRequest',
  *   id?: string,
  *   raw?: string,
  *   kind?: string,
  *   enabled?: boolean,
  *   delta?: number,
  *   move?: number[],
+ *   in?: number,
+ *   remaining?: number,
+ *   event?: string,
  *   signalId?: string,
  * }} StageWsMessage
  */
@@ -47,6 +50,12 @@ export function isStageSignal(message) {
   if (message.type === 'catEat' || message.type === 'catSweep' || message.type === 'restartAll') return true;
   if (message.type === 'admit' || message.type === 'scratch' || message.type === 'uniform' || message.type === 'hud'
     || message.type === 'fps' || message.type === 'backgroundEffects' || message.type === 'stageBackground') return true;
+  if (message.type === 'stageProgressRequest') return true;
+  if (message.type === 'stageProgress') {
+    return Number.isInteger(message.in) && message.in >= 0
+      && Number.isInteger(message.remaining) && message.remaining >= 0
+      && ['sync', 'admitted', 'eaten', 'reset'].includes(message.event);
+  }
   if (message.type === 'prop') return PROP_KINDS.has(message.kind);
   if (message.type === 'spriteScale') return Number.isFinite(Number(message.delta)) && Number(message.delta) !== 0;
   if (message.type === 'camera') return Array.isArray(message.move);
