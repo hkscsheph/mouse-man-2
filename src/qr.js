@@ -21,7 +21,7 @@ export async function renderShareQr(canvas, text) {
   await QRCode.toCanvas(temp, text, {
     width: QR_BITMAP,
     margin: 2,
-    errorCorrectionLevel: 'M',
+    errorCorrectionLevel: 'H',
     color: {
       dark: '#2a160c',
       light: '#ffe8d4',
