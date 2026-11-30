@@ -55,7 +55,7 @@ function slotPose(index, rowRise, teacherGap = false) {
   const seat = index % COLS;
   const row = Math.floor(index / COLS);
   const side = seat % 2 === 0 ? -1 : 1;
-  const distanceFromCenter = Math.floor(seat / 2) + 0.5 + (teacherGap && row === 0 ? 0.75 : 0);
+  const distanceFromCenter = Math.floor(seat / 2) + 0.5 + (teacherGap && row === 0 ? 0.36 : 0);
   const x = side * distanceFromCenter * COLUMN_SPACING;
   const y = 0.12 + row * rowRise;
   const z = 1.35 - row * ROW_SPACING;
@@ -184,17 +184,18 @@ function createTeacher(onTextureLoad) {
   ].map(([radius, height]) => new THREE.Vector2(radius, height));
   addTo(upperBody, new THREE.LatheGeometry(torsoProfile, 32), suit, [0, 0, 0], [1, 1, 0.78]);
   const shirtShape = new THREE.Shape();
-  shirtShape.moveTo(-0.065, 0.44);
-  shirtShape.lineTo(0.065, 0.44);
+  shirtShape.moveTo(-0.07, 0.485);
+  shirtShape.lineTo(0.07, 0.485);
   shirtShape.lineTo(0, 0.2);
   shirtShape.closePath();
   addTo(upperBody, new THREE.ShapeGeometry(shirtShape), shirt, [0, 0, 0.149]);
-  addTo(upperBody, new THREE.CylinderGeometry(0.013, 0.027, 0.17, 6), tie, [0, 0.3, 0.159]);
-  addTo(upperBody, new THREE.SphereGeometry(0.018, 12, 10), tie, [0, 0.41, 0.158], [1, 1, 0.5]);
+  addTo(upperBody, new THREE.CylinderGeometry(0.095, 0.106, 0.085, 24), shirt, [0, 0.49, 0.012], [1, 1, 0.88]);
+  addTo(upperBody, new THREE.CylinderGeometry(0.02, 0.042, 0.25, 6), tie, [0, 0.335, 0.159]);
+  addTo(upperBody, new THREE.SphereGeometry(0.025, 12, 10), tie, [0, 0.475, 0.146], [1, 1, 0.5]);
 
   const arms = [];
   for (const side of [-1, 1]) {
-    addTo(upperBody, new THREE.SphereGeometry(1, 16, 12), lapel, [side * 0.066, 0.368, 0.148], [0.026, 0.108, 0.012], [0, 0, side * -0.36]);
+    addTo(upperBody, new THREE.SphereGeometry(1, 16, 12), lapel, [side * 0.068, 0.39, 0.148], [0.026, 0.112, 0.012], [0, 0, side * -0.34]);
     const armGroup = new THREE.Group();
     armGroup.position.set(side * 0.135, 0.385, 0);
     upperBody.add(armGroup);
@@ -278,6 +279,7 @@ function createTeacher(onTextureLoad) {
   addTo(tailGroup, createCatLimbGeometry(tailCurve, 24, [0.028, 0.019], 12), fur, [0, 0, 0]);
   addTo(tailGroup, new THREE.SphereGeometry(0.022, 14, 12), fur, [0.36, 0.002, 0.12]);
 
+  upperBody.rotation.x = 0.14;
   teacher.userData.rig = { upperBody, headGroup, arms, tailGroup, idle: null };
   teacher.userData.ready = Promise.all(textureLoads);
   teacher.userData.ready.catch((error) => console.error(error));
@@ -297,10 +299,11 @@ function poseTeacher(teacher, time) {
   const idle = rig.idle;
   const sway = Math.sin(time * 0.7);
   rig.upperBody.position.y = 0.28 + Math.sin(time * 1.4) * 0.006;
+  rig.upperBody.rotation.x = 0.14;
   rig.upperBody.rotation.z = sway * 0.015;
   rig.upperBody.rotation.y = Math.sin(time * 0.4) * 0.035;
   rig.headGroup.rotation.y = Math.sin(time * 0.55) * 0.06;
-  rig.headGroup.rotation.x = Math.sin(time * 0.38) * 0.03;
+  rig.headGroup.rotation.x = -0.04 + Math.sin(time * 0.38) * 0.03;
   rig.headGroup.rotation.z = Math.sin(time * 0.31) * 0.025;
   rig.tailGroup.rotation.y = Math.sin(time * 1.35) * 0.065;
 
@@ -475,6 +478,7 @@ export function createStagePhoto(canvas, {
   if (teacher) {
     const pose = slotPose(0, rowRise, showTeacher);
     teacher.position.set(0, standY(pose), pose.z + 0.02);
+    teacher.scale.set(1.18, 1.14, 1.18);
     scene.add(teacher);
   }
 

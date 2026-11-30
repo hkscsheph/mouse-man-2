@@ -62,6 +62,7 @@ let uniformsEnabled = DEFAULT_STAGE_UNIFORM_ENABLED;
 let spacePressed = false;
 let statusHiddenByUser = true;
 let currentRegistrationBackground = '';
+let firstMouse = null;
 
 const transferBackgroundFiles = {
   canteen: 'canteen_mouseview.webp',
@@ -100,6 +101,25 @@ function showPerspective() {
   );
 }
 
+async function fillAllWithFirstMouse() {
+  if (!firstMouse) await syncFolder();
+  if (!firstMouse) {
+    showStatus('Waiting for registration captures…');
+    return;
+  }
+  for (let slot = 0; slot < 30; slot += 1) {
+    photo.addFigure(
+      `${firstMouse.id}-fill-${slot}`,
+      firstMouse.canvases,
+      firstMouse.traits,
+      firstMouse.faceSettings,
+      firstMouse.partTuning,
+      { slot },
+    );
+  }
+  showStatus(`${photo.listIds().length} in the class photo`);
+}
+
 async function syncFolder() {
   if (syncing) return;
   syncing = true;
@@ -124,6 +144,19 @@ async function syncFolder() {
           { slot: index },
         );
         if (!figure) continue;
+        if (index === 0 && !firstMouse) {
+          firstMouse = {
+            id: record.id,
+            canvases,
+            traits: record.snapshot.traits,
+            faceSettings: {
+              featureScale: record.snapshot.featureScale,
+              nostrilScale: record.snapshot.nostrilScale,
+              eyePosition: record.snapshot.eyePosition,
+            },
+            partTuning: { ...DEFAULT_PART_TUNING, ...record.snapshot.partTuning },
+          };
+        }
         seen.add(record.id);
       } catch (error) {
         console.error('transfer record skipped', entry.id, error);
@@ -262,6 +295,11 @@ window.addEventListener('keydown', (event) => {
   }
   if (event.key === 'u' || event.key === 'U') {
     uniformsEnabled = photo.setUniformEnabled(!uniformsEnabled);
+    return;
+  }
+  if ((event.key === 'a' || event.key === 'A') && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    event.preventDefault();
+    void fillAllWithFirstMouse();
   }
 });
 
