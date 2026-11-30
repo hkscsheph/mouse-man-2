@@ -35,7 +35,7 @@ status.setAttribute('role', 'status');
 status.textContent = 'Waiting for the shared folder…';
 document.body.appendChild(status);
 
-const photo = createStagePhoto(photoCanvas, { idle: true, showBackdrop: false });
+const photo = createStagePhoto(photoCanvas, { idle: true, showBackdrop: false, showTeacher: true });
 const card = document.createElement('div');
 card.id = 'transfer-card';
 card.hidden = true;
@@ -177,6 +177,7 @@ if (captureRequestId) {
     try {
       await syncRegistrationBackground();
       await initialFolderSync;
+      await photo.ready;
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const result = await saveScreenCapture('trans', {
         canvasSnapshots: [{

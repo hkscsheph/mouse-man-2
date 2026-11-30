@@ -3,6 +3,9 @@ import { createMouse, disposeMouse, setMouseUniform, UNIFORM_COLORS } from '../m
 import { createFrameRateLimiter } from './frame-rate.js';
 import { createScratchStyle, drawScratches } from './stage-scratch.js';
 
+const teacherEyeLeftUrl = new URL('./cat-teacher-eye-left.png', import.meta.url).href;
+const teacherNoseUrl = new URL('./cat-teacher-nose.png', import.meta.url).href;
+
 const COLS = 10;
 const ROWS = 3;
 const MAX = COLS * ROWS;
@@ -48,11 +51,11 @@ const STEP_DROP = 0.16;
 // The scaled foot sole sits just below the mouse origin.
 const FOOT_SOLE = 0.021;
 
-function slotPose(index, rowRise) {
+function slotPose(index, rowRise, teacherGap = false) {
   const seat = index % COLS;
   const row = Math.floor(index / COLS);
   const side = seat % 2 === 0 ? -1 : 1;
-  const distanceFromCenter = Math.floor(seat / 2) + 0.5;
+  const distanceFromCenter = Math.floor(seat / 2) + 0.5 + (teacherGap && row === 0 ? 0.75 : 0);
   const x = side * distanceFromCenter * COLUMN_SPACING;
   const y = 0.12 + row * rowRise;
   const z = 1.35 - row * ROW_SPACING;
@@ -67,6 +70,274 @@ const GESTURES = ['wave', 'nod', 'look', 'shrug'];
 
 function restRotations(parts) {
   return parts.map((part) => part.rotation.clone());
+}
+
+function createCatLimbGeometry(curve, segments, radiusAt, radial = 12) {
+  const frames = curve.computeFrenetFrames(segments, false);
+  const points = curve.getSpacedPoints(segments);
+  const positions = [];
+  const indices = [];
+  for (let i = 0; i <= segments; i += 1) {
+    const t = i / segments;
+    const radius = typeof radiusAt === 'function'
+      ? radiusAt(t)
+      : radiusAt[0] + (radiusAt[1] - radiusAt[0]) * t;
+    const center = points[i];
+    const normal = frames.normals[i];
+    const binormal = frames.binormals[i];
+    for (let j = 0; j <= radial; j += 1) {
+      const angle = (j / radial) * Math.PI * 2;
+      const x = Math.cos(angle);
+      const y = Math.sin(angle);
+      positions.push(
+        center.x + (normal.x * x + binormal.x * y) * radius,
+        center.y + (normal.y * x + binormal.y * y) * radius,
+        center.z + (normal.z * x + binormal.z * y) * radius,
+      );
+    }
+  }
+  for (let i = 0; i < segments; i += 1) {
+    for (let j = 0; j < radial; j += 1) {
+      const a = i * (radial + 1) + j;
+      const b = a + radial + 1;
+      indices.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function createTeacher(onTextureLoad) {
+  const teacher = new THREE.Group();
+  const fur = new THREE.MeshStandardMaterial({ color: 0x17171b, roughness: 0.88 });
+  const suit = new THREE.MeshStandardMaterial({ color: 0x42454c, roughness: 0.84 });
+  const lapel = new THREE.MeshStandardMaterial({ color: 0x52565e, roughness: 0.8 });
+  const shirt = new THREE.MeshStandardMaterial({ color: 0xe7e2d9, roughness: 0.8 });
+  const tie = new THREE.MeshStandardMaterial({ color: 0x194979, roughness: 0.7 });
+  const earInner = new THREE.MeshStandardMaterial({ color: 0x754d55, roughness: 0.9 });
+  const whisker = new THREE.MeshStandardMaterial({ color: 0x99949a, roughness: 0.8 });
+  const shoe = new THREE.MeshStandardMaterial({ color: 0x16171b, roughness: 0.25, metalness: 0.22 });
+  const shoeSole = new THREE.MeshStandardMaterial({ color: 0x2b2019, roughness: 0.65 });
+  const materials = [fur, suit, lapel, shirt, tie, earInner, whisker, shoe, shoeSole];
+  const textureLoader = new THREE.TextureLoader();
+  const textureLoads = [];
+  teacher.userData.disposed = false;
+
+  function featureMaterial(url) {
+    let texture;
+    textureLoads.push(new Promise((resolve, reject) => {
+      texture = textureLoader.load(url, () => {
+        if (!teacher.userData.disposed) onTextureLoad();
+        resolve();
+      }, undefined, () => reject(new Error(`Cat teacher feature failed to load: ${url}`)));
+    }));
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const material = new THREE.MeshBasicMaterial({
+      map: texture,
+      transparent: true,
+      alphaTest: 0.02,
+      depthWrite: false,
+    });
+    materials.push(material);
+    return material;
+  }
+
+  function addTo(parent, geometry, material, position, scale, rotation) {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(...position);
+    if (scale) mesh.scale.set(...scale);
+    if (rotation) mesh.rotation.set(...rotation);
+    parent.add(mesh);
+    return mesh;
+  }
+
+  for (const side of [-1, 1]) {
+    const shoeGroup = new THREE.Group();
+    shoeGroup.position.set(side * 0.082, 0, 0.015);
+    shoeGroup.rotation.y = side * 0.06;
+    teacher.add(shoeGroup);
+    addTo(shoeGroup, new THREE.BoxGeometry(0.082, 0.016, 0.056), shoeSole, [0, 0.008, -0.008]);
+    addTo(shoeGroup, new THREE.BoxGeometry(0.08, 0.011, 0.128), shoeSole, [0, 0.014, 0.062]);
+    addTo(shoeGroup, new THREE.SphereGeometry(1, 20, 16), shoe, [0, 0.042, 0.036], [0.046, 0.032, 0.072]);
+    addTo(shoeGroup, new THREE.BoxGeometry(0.068, 0.026, 0.072), shoe, [0, 0.028, 0.09], null, [0.08, 0, 0]);
+    addTo(shoeGroup, new THREE.SphereGeometry(1, 16, 12), shoe, [0, 0.029, 0.128], [0.034, 0.017, 0.026]);
+    addTo(shoeGroup, new THREE.CylinderGeometry(0.038, 0.042, 0.026, 14), shoe, [0, 0.058, 0.004]);
+
+    const legCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side * 0.082, 0.31, 0),
+      new THREE.Vector3(side * 0.082, 0.19, 0.01),
+      new THREE.Vector3(side * 0.082, 0.062, 0.015),
+    ]);
+    addTo(teacher, createCatLimbGeometry(legCurve, 12, [0.068, 0.052], 14), suit, [0, 0, 0]);
+  }
+
+  const upperBody = new THREE.Group();
+  upperBody.position.set(0, 0.28, 0);
+  teacher.add(upperBody);
+
+  const torsoProfile = [
+    [0, 0], [0.15, 0], [0.165, 0.08], [0.155, 0.22],
+    [0.188, 0.36], [0.172, 0.44], [0.1, 0.48], [0, 0.48],
+  ].map(([radius, height]) => new THREE.Vector2(radius, height));
+  addTo(upperBody, new THREE.LatheGeometry(torsoProfile, 32), suit, [0, 0, 0], [1, 1, 0.78]);
+  const shirtShape = new THREE.Shape();
+  shirtShape.moveTo(-0.065, 0.44);
+  shirtShape.lineTo(0.065, 0.44);
+  shirtShape.lineTo(0, 0.2);
+  shirtShape.closePath();
+  addTo(upperBody, new THREE.ShapeGeometry(shirtShape), shirt, [0, 0, 0.149]);
+  addTo(upperBody, new THREE.CylinderGeometry(0.013, 0.027, 0.17, 6), tie, [0, 0.3, 0.159]);
+  addTo(upperBody, new THREE.SphereGeometry(0.018, 12, 10), tie, [0, 0.41, 0.158], [1, 1, 0.5]);
+
+  const arms = [];
+  for (const side of [-1, 1]) {
+    addTo(upperBody, new THREE.SphereGeometry(1, 16, 12), lapel, [side * 0.066, 0.368, 0.148], [0.026, 0.108, 0.012], [0, 0, side * -0.36]);
+    const armGroup = new THREE.Group();
+    armGroup.position.set(side * 0.135, 0.385, 0);
+    upperBody.add(armGroup);
+    arms.push(armGroup);
+
+    const armCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(side * 0.056, -0.06, 0.016),
+      new THREE.Vector3(side * 0.076, -0.165, 0.036),
+      new THREE.Vector3(side * 0.068, -0.29, 0.085),
+    ]);
+    addTo(
+      armGroup,
+      createCatLimbGeometry(armCurve, 18, (t) => 0.054 + 0.01 * Math.sin(t * Math.PI) - 0.004 * t, 14),
+      suit,
+      [0, 0, 0],
+    );
+    addTo(armGroup, new THREE.SphereGeometry(1, 16, 12), fur, [side * 0.068, -0.32, 0.1], [0.048, 0.043, 0.06], [0.25, 0, 0]);
+    for (const offset of [-1.5, -0.5, 0.5, 1.5]) {
+      addTo(armGroup, new THREE.ConeGeometry(0.009, 0.042, 8), shirt,
+        [side * 0.068 + offset * 0.017, -0.354, 0.148], null, [Math.PI * 0.68, 0, 0]);
+    }
+  }
+
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 0.48, 0);
+  upperBody.add(headGroup);
+
+  addTo(headGroup, new THREE.SphereGeometry(1, 24, 20), fur, [0, 0, 0], [0.115, 0.105, 0.1]);
+  addTo(headGroup, new THREE.SphereGeometry(1, 32, 24), fur, [0, 0.19, 0.02], [0.24, 0.2, 0.185]);
+  for (const side of [-1, 1]) {
+    addTo(
+      headGroup,
+      new THREE.ConeGeometry(0.115, 0.27, 3),
+      fur,
+      [side * 0.15, 0.36, 0],
+      [1, 1, 0.8],
+      [0, 0, side * -0.16],
+    );
+    addTo(
+      headGroup,
+      new THREE.ConeGeometry(0.06, 0.15, 3),
+      earInner,
+      [side * 0.15, 0.375, 0.07],
+      [1, 1, 0.55],
+      [0, 0, side * -0.16],
+    );
+    addTo(headGroup, new THREE.SphereGeometry(1, 20, 16), fur, [side * 0.052, 0.105, 0.175], [0.082, 0.055, 0.065]);
+
+    for (const offset of [-0.025, 0, 0.025]) {
+      const start = new THREE.Vector3(side * 0.065, 0.105 + offset, 0.225);
+      const end = new THREE.Vector3(side * 0.26, 0.105 + offset * 1.8, 0.21);
+      const direction = end.clone().sub(start);
+      const line = addTo(
+        headGroup,
+        new THREE.CylinderGeometry(0.0015, 0.0025, direction.length(), 5),
+        whisker,
+        start.clone().add(end).multiplyScalar(0.5).toArray(),
+      );
+      line.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+    }
+  }
+  const eyeMaterial = featureMaterial(teacherEyeLeftUrl);
+  const rightEyeGeometry = new THREE.PlaneGeometry(0.13, 0.075);
+  const eyeUvs = rightEyeGeometry.attributes.uv;
+  for (let i = 0; i < eyeUvs.count; i += 1) eyeUvs.setX(i, 1 - eyeUvs.getX(i));
+  addTo(headGroup, new THREE.PlaneGeometry(0.13, 0.075), eyeMaterial, [-0.105, 0.215, 0.215]);
+  addTo(headGroup, rightEyeGeometry, eyeMaterial, [0.105, 0.215, 0.215]);
+  addTo(headGroup, new THREE.PlaneGeometry(0.075, 0.05), featureMaterial(teacherNoseUrl), [0, 0.12, 0.247]);
+
+  const tailGroup = new THREE.Group();
+  tailGroup.position.set(0, 0, -0.09);
+  teacher.add(tailGroup);
+  const tailCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.28, 0),
+    new THREE.Vector3(0.09, 0.14, -0.06),
+    new THREE.Vector3(0.19, 0.015, -0.05),
+    new THREE.Vector3(0.29, 0.002, 0.02),
+    new THREE.Vector3(0.36, 0.002, 0.12),
+  ]);
+  addTo(tailGroup, createCatLimbGeometry(tailCurve, 24, [0.028, 0.019], 12), fur, [0, 0, 0]);
+  addTo(tailGroup, new THREE.SphereGeometry(0.022, 14, 12), fur, [0.36, 0.002, 0.12]);
+
+  teacher.userData.rig = { upperBody, headGroup, arms, tailGroup, idle: null };
+  teacher.userData.ready = Promise.all(textureLoads);
+  teacher.userData.ready.catch((error) => console.error(error));
+  teacher.userData.materials = materials;
+  return teacher;
+}
+
+function poseTeacher(teacher, time) {
+  const rig = teacher?.userData?.rig;
+  if (!rig) return;
+  if (!rig.idle) {
+    rig.idle = {
+      nextGesture: time + 0.6,
+      gesture: null,
+    };
+  }
+  const idle = rig.idle;
+  const sway = Math.sin(time * 0.7);
+  rig.upperBody.position.y = 0.28 + Math.sin(time * 1.4) * 0.006;
+  rig.upperBody.rotation.z = sway * 0.015;
+  rig.upperBody.rotation.y = Math.sin(time * 0.4) * 0.035;
+  rig.headGroup.rotation.y = Math.sin(time * 0.55) * 0.06;
+  rig.headGroup.rotation.x = Math.sin(time * 0.38) * 0.03;
+  rig.headGroup.rotation.z = Math.sin(time * 0.31) * 0.025;
+  rig.tailGroup.rotation.y = Math.sin(time * 1.35) * 0.065;
+
+  const gesture = idle.gesture;
+  const active = gesture && (time - gesture.start) / gesture.dur;
+  if (!gesture && time >= idle.nextGesture) {
+    idle.gesture = {
+      name: GESTURES[Math.floor(Math.random() * GESTURES.length)],
+      start: time,
+      dur: 1.5 + Math.random() * 0.9,
+      side: Math.random() < 0.5 ? 0 : 1,
+    };
+  } else if (gesture && active >= 1) {
+    idle.gesture = null;
+    idle.nextGesture = time + 2.2 + Math.random() * 3.5;
+  }
+
+  const envelope = gesture && active < 1 ? Math.sin(active * Math.PI) : 0;
+  rig.arms.forEach((arm, index) => {
+    arm.rotation.set(0, 0, 0);
+    if (!gesture || active >= 1) return;
+    const outward = index === 0 ? -1 : 1;
+    if (gesture.name === 'wave' && index === gesture.side) {
+      arm.rotation.x = -1.05 * envelope;
+      arm.rotation.z = outward * 0.35 * envelope + Math.sin(time * 9) * 0.1 * envelope;
+    } else if (gesture.name === 'shrug') {
+      arm.rotation.z = outward * 0.25 * envelope;
+      arm.rotation.x = -0.22 * envelope;
+    }
+  });
+  if (gesture && active < 1 && gesture.name === 'nod') {
+    rig.headGroup.rotation.x += Math.sin(active * Math.PI * 2) * 0.14;
+  } else if (gesture && active < 1 && gesture.name === 'look') {
+    const dir = gesture.side === 0 ? -1 : 1;
+    rig.headGroup.rotation.y += dir * 0.28 * envelope;
+    rig.upperBody.rotation.y += dir * 0.06 * envelope;
+  }
 }
 
 function poseClassMouse(entry, time) {
@@ -146,6 +417,7 @@ export function createStagePhoto(canvas, {
   idle = false,
   pinStandBottom = false,
   showBackdrop = true,
+  showTeacher = false,
   getFps,
 } = {}) {
   const shouldAnimateFrame = createFrameRateLimiter(getFps);
@@ -193,11 +465,17 @@ export function createStagePhoto(canvas, {
   const stepGeometry = new THREE.BoxGeometry(7, STEP_HEIGHT, STEP_DEPTH);
   const rowSteps = [];
   for (let row = 0; row < ROWS; row += 1) {
-    const pose = slotPose(row * COLS, rowRise);
+    const pose = slotPose(row * COLS, rowRise, showTeacher);
     const step = new THREE.Mesh(stepGeometry, stepMaterial);
     step.position.set(0, pose.y - STEP_DROP, pose.z);
     scene.add(step);
     rowSteps.push(step);
+  }
+  const teacher = showTeacher ? createTeacher(frame) : null;
+  if (teacher) {
+    const pose = slotPose(0, rowRise, showTeacher);
+    teacher.position.set(0, standY(pose), pose.z + 0.02);
+    scene.add(teacher);
   }
 
   const banner = new THREE.Mesh(
@@ -290,7 +568,7 @@ export function createStagePhoto(canvas, {
   }
 
   function projectSlotCenterFixed(slot) {
-    const pose = slotPose(slot, rowRise);
+    const pose = slotPose(slot, rowRise, showTeacher);
     const v = new THREE.Vector3(pose.x, standY(pose) + 0.55, pose.z);
     v.project(camera);
     const rect = canvas.getBoundingClientRect();
@@ -305,12 +583,12 @@ export function createStagePhoto(canvas, {
     if (!Number.isFinite(numeric)) throw new TypeError('Row rise must be a finite number');
     rowRise = THREE.MathUtils.clamp(numeric, MIN_ROW_RISE, MAX_ROW_RISE);
     for (let row = 0; row < ROWS; row += 1) {
-      const pose = slotPose(row * COLS, rowRise);
+      const pose = slotPose(row * COLS, rowRise, showTeacher);
       rowSteps[row].position.set(0, pose.y - STEP_DROP, pose.z);
     }
     for (const entry of roster) {
       if (!entry.presented) continue;
-      const pose = slotPose(entry.slot, rowRise);
+      const pose = slotPose(entry.slot, rowRise, showTeacher);
       entry.mesh.position.set(pose.x, standY(pose), pose.z);
     }
     frame();
@@ -422,7 +700,7 @@ export function createStagePhoto(canvas, {
     }
     setMouseUniform(mesh, uniformEnabled);
     const enter = options.enter === true;
-    const pose = slotPose(slot, rowRise);
+    const pose = slotPose(slot, rowRise, showTeacher);
     mesh.position.set(pose.x, standY(pose), pose.z);
     mesh.rotation.y = pose.ry;
     mesh.scale.setScalar(pose.s);
@@ -470,7 +748,7 @@ export function createStagePhoto(canvas, {
     if (!motion) return;
     entry.entrance = null;
     if (arrived) {
-      const pose = slotPose(entry.slot, rowRise);
+      const pose = slotPose(entry.slot, rowRise, showTeacher);
       entry.mesh.position.set(pose.x, standY(pose), pose.z);
       entry.mesh.rotation.set(0, pose.ry, 0);
       entry.mesh.userData.legs?.forEach((leg, index) => {
@@ -487,7 +765,7 @@ export function createStagePhoto(canvas, {
   function advanceEntrance(entry, now) {
     const motion = entry.entrance;
     if (!motion) return;
-    const pose = slotPose(entry.slot, rowRise);
+    const pose = slotPose(entry.slot, rowRise, showTeacher);
     const elapsed = now - motion.t0;
     const gait = Math.sin(elapsed / 1000 * 9);
     if (elapsed < motion.walkMs) {
@@ -522,8 +800,8 @@ export function createStagePhoto(canvas, {
     frame();
     // Feet stay in the visible foreground, level with the front step.
     const floorZ = 2.05;
-    const floorY = standY(slotPose(0, rowRise));
-    const pose = slotPose(entry.slot, rowRise);
+    const floorY = standY(slotPose(0, rowRise, showTeacher));
+    const pose = slotPose(entry.slot, rowRise, showTeacher);
     const startX = Math.max(offscreenRightX(floorZ), pose.x + 0.8);
     entry.mesh.visible = true;
     entry.mesh.position.set(startX, floorY, floorZ);
@@ -685,6 +963,7 @@ export function createStagePhoto(canvas, {
     const time = now / 1000;
     if (idle) {
       for (const entry of roster) poseClassMouse(entry, time);
+      poseTeacher(teacher, time);
     }
     for (const entry of roster) {
       if (entry.entrance) advanceEntrance(entry, now);
@@ -706,6 +985,7 @@ export function createStagePhoto(canvas, {
   if (idle) ensureAnimate();
 
   return {
+    ready: teacher ? teacher.userData.ready : Promise.resolve(),
     addFigure,
     playEntrance,
     scratchOut,
@@ -731,6 +1011,18 @@ export function createStagePhoto(canvas, {
       }
       roster.length = 0;
       for (const step of rowSteps) scene.remove(step);
+      if (teacher) {
+        teacher.userData.disposed = true;
+        scene.remove(teacher);
+        teacher.traverse((object) => {
+          if (!object.isMesh) return;
+          object.geometry.dispose();
+        });
+        for (const material of teacher.userData.materials) {
+          material.map?.dispose();
+          material.dispose();
+        }
+      }
       stepGeometry.dispose();
       stepMaterial.dispose();
       badgeTexture?.removeEventListener('load', frame);

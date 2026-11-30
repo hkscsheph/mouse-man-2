@@ -12,7 +12,7 @@
 | `?mode=reg` | 報到。黑貓老師先站在班級合照裡，每次擷取加入一位學生，並把肖像貼上該人的剪影。成功後把肖像與這隻隨機老鼠寫進共用資料夾。 |
 | `?mode=stage` | 主舞台。上方是像素追逐，下方是最多 30 隻、三排各十隻的 3D 合照。這個畫面只負責顯示，不掃描、也不接受按鍵。 |
 | `?mode=signal` | 舞台訊號。用鏡頭或區域網路 IP 攝影機掃 QR，並把入場、吃鼠、抓痕放大，以及 `1` 到 `5` 的物件訊號送給主舞台。 |
-| `?mode=trans` | 傳輸畫面。只顯示主舞台下半的 3D 合照，並依序讀取共用資料夾裡的報到資料。 |
+| `?mode=trans` | 傳輸畫面。只顯示主舞台下半的 3D 合照，中央第一排有使用真實貓眼與鼻子照片、穿藍領帶及帶白爪的黑貓老師，並依序讀取共用資料夾裡的報到資料；主舞台下半不顯示貓老師。 |
 | `?mode=reg&show` | 播放由報到 HUD 管理的共用圖片與影片投影片。 |
 
 遠端裝置透過 HTTP 使用 `?mode=reg` 時，Chrome 可能會封鎖鏡頭。請在該裝置開啟 `chrome://flags/#unsafely-treat-insecure-origin-as-secure`，將網站來源（例如 `http://192.168.1.20:5173`，不要加路徑）加入 **Insecure origins treated as secure**，設為 **Enabled** 後重新啟動 Chrome。此設定會降低安全性；正式使用請改用 HTTPS。
@@ -106,7 +106,7 @@ In registration mode, **Ctrl+Z** removes the most recently captured participant 
 
 ## Transfer display (`?mode=trans`)
 
-This is the bottom half of the main stage: the 3D class photo, full screen, with no pixel chase, QR scanner, or cat-eat control. It reads `.dev-data/transfer/` about once a second and adds each new registration in capture order, up to 30. `T` hides the status line. `U` toggles uniforms. Arrow keys frame the photo; hold Space with Up or Down to pan vertically. `-` / `=` change the field of view, and `[` / `]` change the row rise. `S` writes the current perspective to `src/transfer-perspective.json`, which is loaded again the next time the page opens. Restart `npm run dev` after changing `TRANSFER_DIR`.
+This is the bottom half of the main stage: the 3D class photo, full screen, with no pixel chase, QR scanner, or cat-eat control. A procedural 3D black-cat teacher with photographic eyes and nose, a blue tie, and white claws stands in the center of the front row; the adjacent mice shift outward to leave the center gap. The teacher appears only in transfer mode, not in the lower class photo of `?mode=stage`. Transfer reads `.dev-data/transfer/` about once a second and adds each new registration in capture order, up to 30. `T` hides the status line. `U` toggles uniforms. Arrow keys frame the photo; hold Space with Up or Down to pan vertically. `-` / `=` change the field of view, and `[` / `]` change the row rise. `S` writes the current perspective to `src/transfer-perspective.json`, which is loaded again the next time the page opens. Restart `npm run dev` after changing `TRANSFER_DIR`.
 
 ## Main stage (`?mode=stage`)
 
@@ -114,7 +114,7 @@ This page does not open a camera. The 3D figures in the lower class photo occasi
 
 Split screen: **pixel chase** on top, **class photo** (3D mice) on the bottom. Stage pixel mice wander slowly and face away from the cat; the cat smoothly varies its run speed. The standalone pixel mode keeps its existing movement. The class photo shows up to 30 standing 3D mice center-out in three stepped rows of ten; they wear uniforms by default. Row rise stays at `0.8` and camera height starts at `1.8`. The signal page uses the same keys to emit those signals: `A` focuses the id field, `B` cycles the stage photo background, `D` admits a demo guest, `E` eats, `Q` scratches, `1` through `5` bring on props, `U` toggles uniforms, `F` toggles background effects, `H` cycles FPS, `+=` / `-` resize the pixel cast, the arrow keys move the camera, and `T` toggles the stage HUD.
 
-Shirt colors follow the corresponding front, middle, and back positions in `br_class.jpg`. The photo's purple and navy shirts both use indigo to retain the five-color uniform palette; the central cat teacher has no mouse slot.
+Shirt colors follow the corresponding front, middle, and back positions in `br_class.jpg`. The photo's purple and navy shirts both use indigo to retain the five-color uniform palette; the registration photo's central cat teacher has no mouse slot.
 
 1. The signal page scans participant QR codes (uses native `BarcodeDetector` when available and a `jsQR` fallback otherwise) and sends an `admit` signal. A pasted QR link or mouse id does the same. **Webcam** uses this device. **IP camera** uses an `http://`, `https://`, or `rtsp://` stream on the local network, such as `rtsp://192.168.1.64/Streaming/Channels/102`. An `rtsp://` address is converted by the dev server into frames the browser can show. The same address can be passed as `?ipcam=`. The choice is remembered in this browser.
 2. Each QR admit restores the original 3D mouse from the matching JSON in `.dev-data/transfer/` (traits, captured eyes/nose/mouth, face tuning, and part tuning). If that record cannot be loaded, the stage reports an error instead of showing a different mouse. The `m` value also carries the saved fur color for the pixel mouse. A registered mouse stands in the same class-photo seat as in `?mode=trans` (registration order), even when scanned out of order. The 3D mouse walks in from the right, climbs onto that seat, and only then does its pixel mouse slide in from the right, locked to the scrolling floor, until it reaches its place. Admits line up and enter one at a time. Demo guest adds a placeholder face in a seat that is not reserved for a registration.
