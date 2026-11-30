@@ -9,6 +9,7 @@ import {
   resolveParticipant,
 } from './stage/stage-face.js';
 import { listTransferRecords } from './transfer-folder.js';
+import { saveScreenCapture } from './screencap.js';
 
 document.title = 'Main Stage — Mouse Exhibition';
 document.body.classList.add('stage-mode');
@@ -848,7 +849,20 @@ window.addEventListener('keydown', (event) => {
   }
   if ((event.key === 'q' || event.key === 'Q') && document.activeElement !== admitInput) {
     event.preventDefault();
-    handleStageMessage({ type: 'scratch' });
+    void (async () => {
+      try {
+        await saveScreenCapture('stage', {
+          canvasSnapshots: [{
+            canvas: photoCanvas,
+            snapshot: photo.captureCanvas(),
+            alsoHide: [photoCanvas.nextElementSibling],
+          }],
+        });
+      } catch (error) {
+        console.error('stage screen capture failed', error);
+      }
+      handleStageMessage({ type: 'scratch' });
+    })();
     return;
   }
   if (event.key === 'a' || event.key === 'A') {

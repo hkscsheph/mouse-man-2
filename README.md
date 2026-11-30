@@ -25,19 +25,20 @@
 
 報到使用男生班剪影，不依臉判斷性別。剪影來自 `polygons_boy.json`。`P` 開關印表機模式。開啟時，每次報到成功會印一張：第一行是「竄 」加上本機時間 `yyyymmdd hhMM` 再加上「 🐈」，第二行是全寬 QR，第三行是 🐭🐁🪤🐀🐹🧀。印表機要能從 `npm run dev` 連到 `192.168.0.191:9100`。老鼠 json 與學生卡 png 都放在同一個資料夾 `.dev-data/transfer/`（可用 `TRANSFER_DIR` 改位置）。印出的 QR 由訊號頁的鏡頭或 IP 攝影機掃到後，主舞台用該資料夾裡的 json 還原那隻老鼠。
 
-在 `?mode=reg` 按 `Ctrl+Z` 可刪除最近一次報到的老鼠；按 `Ctrl+C` 並確認後只會清除 `.dev-data/transfer/` 裡的老鼠 JSON/PNG，不會碰 `.dev-data/show/` 或其他資料夾。
+在 `?mode=reg` 按 `Ctrl+Z` 可刪除最近一次報到的老鼠；按 `Ctrl+C` 並確認後，會先將不含 HUD 的報到畫面及傳輸畫面截圖存到 `.dev-data/screencap/`，再清除 `.dev-data/transfer/` 裡的老鼠 JSON/PNG，不會碰 `.dev-data/show/` 或其他資料夾。按 `K` 也可單獨擷取這兩個畫面。
 
 報到 HUD 的 **Slideshow media** 可上傳或移除 PNG、JPEG、GIF、WebP、MP4 與 WebM，並可為每個媒體及班級合照設定播放秒數；合照預設 10 秒。檔案與設定共用儲存在 `.dev-data/show/`；開啟 `?mode=reg&show` 會依序淡入輪播班級合照及媒體。連到同一台伺服器的裝置會即時收到更新，並定期重新整理作為備援。報到模式選取的背景也會同步到 `?mode=trans`。
 
 | 按鍵 | 動作 |
 | --- | --- |
 | `Q` | 擷取這一位並建立 QR |
+| `K` | 將無 HUD 的報到畫面及傳輸畫面截圖存到 `.dev-data/screencap/` |
 | `A` | 將目前臉部貼上全部 30 個班級合照位置（示範用，不逐一建立 QR） |
 | `T` | 顯示或隱藏報到面板與鏡頭縮圖 |
 
 ## 主舞台
 
-`?mode=stage` 只顯示演出，不再開鏡頭掃碼。下方 3D 合照中的人物會偶爾揮手、點頭、張望或聳肩。原本的按鍵仍然可用：`A` 貼上 QR 或老鼠 id，`D` 加入示範來賓，`E` 吃最近的老鼠，`Q` 抓痕放大；動畫結束後再按 `Q` 可返回舞台，`1` 到 `5` 送出物件，`U` 切換校服，`F` 切換背景效果，`H` 在 30、45、60 FPS 間循環，`+=` / `-` 縮放像素角色，方向鍵移動 3D 鏡頭。HUD 會顯示實際 FPS 與上限。`T` 顯示或隱藏狀態列，預設隱藏。收到的訊號和舞台上的按鍵都會寫進主控台。掃碼、以及同樣的演出動作，也可以由 `?mode=signal` 送出。同一個瀏覽器裡的舞台分頁會直接收到訊號；跨裝置時，在主機執行 `npm run stage:osc` 並允許 TCP `9021` 入站，所有裝置共用同一個 WebSocket。
+`?mode=stage` 只顯示演出，不再開鏡頭掃碼。下方 3D 合照中的人物會偶爾揮手、點頭、張望或聳肩。原本的按鍵仍然可用：`A` 貼上 QR 或老鼠 id，`D` 加入示範來賓，`E` 吃最近的老鼠，`Q` 抓痕放大（開始放大前會先截圖存到 `.dev-data/screencap/`；動畫結束後再按 `Q` 可返回舞台），`1` 到 `5` 送出物件，`U` 切換校服，`F` 切換背景效果，`H` 在 30、45、60 FPS 間循環，`+=` / `-` 縮放像素角色，方向鍵移動 3D 鏡頭。HUD 會顯示實際 FPS 與上限。`T` 顯示或隱藏狀態列，預設隱藏。收到的訊號和舞台上的按鍵都會寫進主控台。掃碼、以及同樣的演出動作，也可以由 `?mode=signal` 送出。同一個瀏覽器裡的舞台分頁會直接收到訊號；跨裝置時，在主機執行 `npm run stage:osc` 並允許 TCP `9021` 入站，所有裝置共用同一個 WebSocket。
 
 `?mode=signal` 的每個選項也可以用 OSC 觸發。另開終端機執行 `npm run stage:osc`；訊號頁與舞台共用 `ws://這台電腦:9021`（可用 `?osc=`、`?ws=` 或建置時的 URL 設定改位址）。控制器把 OSC 送到 UDP `9020`（`STAGE_OSC_PORT`）。按下時送大於 0 的值。位址與訊號頁 OSC 清單相同，例如 `/signal/eat`、`/signal/scratch`、`/signal/prop/figure`、`/signal/camera/left`、`/signal/webcam`、`/signal/ipcam`、`/signal/admit`。
 
@@ -101,7 +102,7 @@ Multiple registration devices synchronize the class-photo portraits, participant
 
 The registration HUD's **Slideshow media** section uploads or removes PNG, JPEG, GIF, WebP, MP4, and WebM files in `.dev-data/show/`. Each media file and the class-photo slide have a numeric duration in seconds; the class-photo duration defaults to 10 seconds. Open `?mode=reg&show` for a full-screen fading slideshow of the class photo and uploaded media. Connected devices receive immediate server notifications, with periodic refresh as a fallback, so they share media durations and the selected registration background. `?mode=trans` follows that shared background selection.
 
-In registration mode, **Ctrl+Z** removes the most recently captured participant and its saved files. **Ctrl+C** asks for confirmation, then removes mouse JSON/PNG files only from `.dev-data/transfer/`; slideshow media and other data folders are left untouched.
+In registration mode, **Ctrl+Z** removes the most recently captured participant and its saved files. **Ctrl+C** asks for confirmation, saves screenshots of registration without its HUD and the transfer display in `.dev-data/screencap/`, then removes mouse JSON/PNG files only from `.dev-data/transfer/`; slideshow media and other data folders are left untouched. Press **K** to save the same screenshots without clearing.
 
 ## Transfer display (`?mode=trans`)
 
@@ -109,7 +110,7 @@ This is the bottom half of the main stage: the 3D class photo, full screen, with
 
 ## Main stage (`?mode=stage`)
 
-This page does not open a camera. The 3D figures in the lower class photo occasionally wave, nod, look around, or shrug. The previous keys still work: `A` pastes a QR or mouse id, `B` cycles the stage photo background through Canteen, BR, Entrance, and Roof, `D` admits a demo guest, `E` eats the closest mouse, `Q` plays the scratch zoom (press `Q` again after the animation to return to the stage), `1` through `5` bring on a prop, `U` toggles uniforms, `F` toggles background effects, `H` cycles the FPS cap through 30, 45, and 60, `+=` / `-` resize the pixel cast, and the arrow keys move the 3D camera (`Space` with Up or Down pans vertically). The HUD shows actual FPS and the cap. Press `T` to show or hide the status line; it starts hidden. Each received signal and each stage key is logged in the console. `?mode=signal` can scan QR codes and send the same events. Its top counters show **Reg** (registered mice in the shared transfer folder) and **In** (QR-admitted mice currently on stage). Enter the expected show duration in minutes (defaults to 13) and press Enter to start the elapsed/remaining timer; it automatically sends an eat signal every duration divided by Reg when mice are on stage, then triggers the scratch zoom after the last stage mouse is eaten. Stage tabs in the same browser receive those signals directly. For a second device, run `npm run stage:osc` on the host and connect the pages to its shared WebSocket.
+This page does not open a camera. The 3D figures in the lower class photo occasionally wave, nod, look around, or shrug. The previous keys still work: `A` pastes a QR or mouse id, `B` cycles the stage photo background through Canteen, BR, Entrance, and Roof, `D` admits a demo guest, `E` eats the closest mouse, `Q` saves a screenshot to `.dev-data/screencap/` before playing the scratch zoom (press `Q` again after the animation to return to the stage), `1` through `5` bring on a prop, `U` toggles uniforms, `F` toggles background effects, `H` cycles the FPS cap through 30, 45, and 60, `+=` / `-` resize the pixel cast, and the arrow keys move the 3D camera (`Space` with Up or Down pans vertically). The HUD shows actual FPS and the cap. Press `T` to show or hide the status line; it starts hidden. Each received signal and each stage key is logged in the console. `?mode=signal` can scan QR codes and send the same events. Its top counters show **Reg** (registered mice in the shared transfer folder) and **In** (QR-admitted mice currently on stage). Enter the expected show duration in minutes (defaults to 13) and press Enter to start the elapsed/remaining timer; it automatically sends an eat signal every duration divided by Reg when mice are on stage, then triggers the scratch zoom after the last stage mouse is eaten. Stage tabs in the same browser receive those signals directly. For a second device, run `npm run stage:osc` on the host and connect the pages to its shared WebSocket.
 
 Split screen: **pixel chase** on top, **class photo** (3D mice) on the bottom. Stage pixel mice wander slowly and face away from the cat; the cat smoothly varies its run speed. The standalone pixel mode keeps its existing movement. The class photo shows up to 30 standing 3D mice center-out in three stepped rows of ten; they wear uniforms by default. Row rise stays at `0.8` and camera height starts at `1.8`. The signal page uses the same keys to emit those signals: `A` focuses the id field, `B` cycles the stage photo background, `D` admits a demo guest, `E` eats, `Q` scratches, `1` through `5` bring on props, `U` toggles uniforms, `F` toggles background effects, `H` cycles FPS, `+=` / `-` resize the pixel cast, the arrow keys move the camera, and `T` toggles the stage HUD.
 

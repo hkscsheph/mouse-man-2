@@ -278,6 +278,17 @@ export function createStagePhoto(canvas, {
     renderScratchOverlay();
   }
 
+  function captureCanvas() {
+    frame();
+    const snapshot = document.createElement('canvas');
+    snapshot.width = canvas.width;
+    snapshot.height = canvas.height;
+    const context = snapshot.getContext('2d');
+    context.drawImage(canvas, 0, 0);
+    context.drawImage(scratchCanvas, 0, 0, snapshot.width, snapshot.height);
+    return snapshot;
+  }
+
   function projectSlotCenterFixed(slot) {
     const pose = slotPose(slot, rowRise);
     const v = new THREE.Vector3(pose.x, standY(pose) + 0.55, pose.z);
@@ -710,6 +721,7 @@ export function createStagePhoto(canvas, {
     applyPerspective,
     adjustFov,
     frame,
+    captureCanvas,
     destroy() {
       running = false;
       for (const entry of roster) finishEntrance(entry, false);

@@ -9,6 +9,7 @@ import {
   transferPhotoUrl,
 } from './transfer-folder.js';
 import { listShowMedia, SHOW_MEDIA_UPDATED_EVENT } from './show-media.js';
+import { saveScreenCapture } from './screencap.js';
 
 document.title = 'Transfer — Mouse Exhibition';
 document.body.classList.add('transfer-mode');
@@ -59,7 +60,7 @@ const seen = new Set();
 let syncing = false;
 let uniformsEnabled = DEFAULT_STAGE_UNIFORM_ENABLED;
 let spacePressed = false;
-let statusHiddenByUser = false;
+let statusHiddenByUser = true;
 let currentRegistrationBackground = '';
 
 const transferBackgroundFiles = {
@@ -163,9 +164,45 @@ const backgroundSyncTimer = window.setInterval(() => void syncRegistrationBackgr
 if (import.meta.hot) {
   import.meta.hot.on(SHOW_MEDIA_UPDATED_EVENT, () => void syncRegistrationBackground());
 }
-void syncFolder();
+const initialFolderSync = syncFolder();
+void initialFolderSync;
 setInterval(() => void syncFolder(), 1500);
 window.addEventListener('pagehide', () => window.clearInterval(backgroundSyncTimer), { once: true });
+
+const captureRequestId = new URLSearchParams(location.search).get('capture-frame');
+if (captureRequestId) {
+  window.addEventListener('message', async (event) => {
+    if (event.source !== window.parent || event.origin !== location.origin) return;
+    if (event.data?.type !== 'screencap:capture' || event.data.requestId !== captureRequestId) return;
+    try {
+      await syncRegistrationBackground();
+      await initialFolderSync;
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const result = await saveScreenCapture('trans', {
+        canvasSnapshots: [{
+          canvas: photoCanvas,
+          snapshot: photo.captureCanvas(),
+          alsoHide: [photoCanvas.nextElementSibling],
+        }],
+      });
+      window.parent.postMessage({
+        type: 'screencap:complete',
+        requestId: captureRequestId,
+        result,
+      }, location.origin);
+    } catch (error) {
+      console.error('transfer screen capture failed', error);
+      window.parent.postMessage({
+        type: 'screencap:complete',
+        requestId: captureRequestId,
+        error: error.message,
+      }, location.origin);
+    }
+  });
+  void Promise.all([syncRegistrationBackground(), initialFolderSync]).then(() => {
+    window.parent.postMessage({ type: 'screencap:ready', requestId: captureRequestId }, location.origin);
+  });
+}
 
 window.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {

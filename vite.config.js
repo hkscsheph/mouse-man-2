@@ -16,6 +16,7 @@ const localTransferStore = process.env.TRANSFER_DIR
   ? resolve(process.env.TRANSFER_DIR)
   : resolve(fileURLToPath(new URL('.', import.meta.url)), '.dev-data', 'transfer');
 const localShowStore = resolve(fileURLToPath(new URL('.', import.meta.url)), '.dev-data', 'show');
+const localScreencapStore = resolve(fileURLToPath(new URL('.', import.meta.url)), '.dev-data', 'screencap');
 const showSettingsPath = resolve(localShowStore, '.settings.json');
 const showMediaTypes = new Map([
   ['.gif', 'image/gif'],
@@ -936,6 +937,52 @@ async function localShowApi(req, res, server) {
   sendJson(res, 405, { error: 'method not allowed' });
 }
 
+async function localScreencapApi(req, res) {
+  if (req.method === 'OPTIONS') {
+    sendJson(res, 204, {});
+    return;
+  }
+  if (req.method !== 'POST') {
+    sendJson(res, 405, { error: 'method not allowed' });
+    return;
+  }
+  const mode = new URL(req.url, 'http://localhost').searchParams.get('mode');
+  if (!['reg', 'trans', 'stage'].includes(mode)) {
+    sendJson(res, 400, { error: 'invalid screenshot mode' });
+    return;
+  }
+  if (!String(req.headers['content-type'] || '').startsWith('image/png')) {
+    sendJson(res, 415, { error: 'PNG image required' });
+    return;
+  }
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 30 * 1024 * 1024) {
+      sendJson(res, 413, { error: 'screenshot is too large' });
+      return;
+    }
+    chunks.push(chunk);
+  }
+  const image = Buffer.concat(chunks);
+  if (
+    image.length < 8 ||
+    image[0] !== 0x89 ||
+    image[1] !== 0x50 ||
+    image[2] !== 0x4e ||
+    image[3] !== 0x47
+  ) {
+    sendJson(res, 400, { error: 'invalid PNG image' });
+    return;
+  }
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const name = `${mode}-${timestamp}-${randomUUID()}.png`;
+  await mkdir(localScreencapStore, { recursive: true });
+  await writeFile(resolve(localScreencapStore, name), image, { flag: 'wx' });
+  sendJson(res, 201, { name });
+}
+
 function localMouseApiPlugin() {
   function register(server) {
     moveLegacyMiceIntoTransfer().catch((error) => {
@@ -975,6 +1022,16 @@ function localMouseApiPlugin() {
           return;
         }
         sendJson(res, error.statusCode || 500, { error: error.message || 'show media request failed' });
+      });
+    });
+    server.middlewares.use('/api/screencap', (req, res, next) => {
+      localScreencapApi(req, res).catch((error) => {
+        console.error('local screenshot API request failed', error);
+        if (res.headersSent) {
+          next(error);
+          return;
+        }
+        sendJson(res, 500, { error: 'screenshot storage failed' });
       });
     });
     server.middlewares.use('/api/ipcam', (req, res, next) => {

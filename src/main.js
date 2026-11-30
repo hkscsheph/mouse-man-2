@@ -35,6 +35,7 @@ import { mountRegistrationShowHud } from './registration-show-hud.js';
 import { listShowMedia, saveShowSetting, SHOW_MEDIA_UPDATED_EVENT } from './show-media.js';
 import { stageUniformColor } from './stage/stage-photo.js';
 import { createScene } from './scene.js';
+import { captureTransferScreen, saveScreenCapture } from './screencap.js';
 
 const SETTLE_MS = 600;
 const SAVE_AFTER_MS = 2000;
@@ -612,6 +613,9 @@ async function clearAllRegisteredMice() {
   if (!window.confirm('Delete all mouse files in the transfer folder? This cannot be undone.')) return;
 
   registrationBusy = true;
+  registrationMessage = 'Capturing screenshots before clearing mice…';
+  updateRegistrationControls(latestFace);
+  await captureRegistrationScreens();
   registrationMessage = 'Clearing saved mice…';
   updateRegistrationControls(latestFace);
   try {
@@ -1039,6 +1043,27 @@ function endEnvironmentDrag(event) {
   if (view.hasPointerCapture(event.pointerId)) view.releasePointerCapture(event.pointerId);
 }
 
+async function captureRegistrationScreens() {
+  const failures = [];
+  try {
+    await saveScreenCapture('reg', { hideHud: true });
+  } catch (error) {
+    console.error('registration screen capture failed', error);
+    failures.push('registration');
+  }
+  try {
+    await captureTransferScreen();
+  } catch (error) {
+    console.error('transfer screen capture failed', error);
+    failures.push('transfer');
+  }
+  if (failures.length) {
+    registrationStatus.textContent = `Could not save ${failures.join(' and ')} screenshot.`;
+  } else {
+    registrationStatus.textContent = 'Registration and transfer screenshots saved.';
+  }
+}
+
 view.addEventListener('pointerup', endEnvironmentDrag);
 view.addEventListener('pointercancel', endEnvironmentDrag);
 view.addEventListener('lostpointercapture', endEnvironmentDrag);
@@ -1083,6 +1108,11 @@ window.addEventListener('keydown', (event) => {
   if (registrationMode && event.key.toLowerCase() === 'b') {
     event.preventDefault();
     cycleRegistrationBackground();
+    return;
+  }
+  if (registrationMode && event.key.toLowerCase() === 'k') {
+    event.preventDefault();
+    void captureRegistrationScreens();
     return;
   }
   if (registrationMode && event.key.toLowerCase() === 'q') {
