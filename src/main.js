@@ -31,6 +31,8 @@ import {
   publishTransferRecord,
 } from './transfer-folder.js';
 import { renderStudentCard } from './student-card.js';
+import { mountRegistrationShowHud } from './registration-show-hud.js';
+import { listShowMedia, saveShowSetting, SHOW_MEDIA_UPDATED_EVENT } from './show-media.js';
 import { stageUniformColor } from './stage/stage-photo.js';
 import { createScene } from './scene.js';
 
@@ -109,8 +111,12 @@ let printerReachable = null;
 const urlParams = new URLSearchParams(location.search);
 const mode = !urlParams.has('m') && urlParams.get('mode') === 'random' ? 'random' : 'default';
 const registrationMode = !urlParams.has('m') && urlParams.get('mode') === 'reg';
+const registrationShowMode = registrationMode && urlParams.has('show');
 const registrationPhoto = registrationMode ? createRegistrationPhoto(registrationPhotoCanvas, {
-  onChange: () => updateRegistrationControls(latestFace),
+  onChange: () => {
+    updateRegistrationControls(latestFace);
+    window.dispatchEvent(new Event('registration-photo-updated'));
+  },
 }) : null;
 document.body.classList.toggle('registration-mode', registrationMode);
 registrationRoot.hidden = !registrationMode;
@@ -603,7 +609,7 @@ async function clearAllRegisteredMice() {
     updateRegistrationControls(latestFace);
     return;
   }
-  if (!window.confirm('Delete all saved mice from the local data folder? This cannot be undone.')) return;
+  if (!window.confirm('Delete all mouse files in the transfer folder? This cannot be undone.')) return;
 
   registrationBusy = true;
   registrationMessage = 'Clearing saved mice…';
@@ -622,7 +628,7 @@ async function clearAllRegisteredMice() {
     latestFace = null;
     clearShareQuery();
     await showShareForActor(null);
-    registrationMessage = 'Cleared all saved mice from the local data folder.';
+    registrationMessage = 'Cleared all mouse files in the transfer folder.';
   } catch (error) {
     console.error(error);
     registrationMessage = 'Could not clear the saved mice.';
@@ -936,15 +942,46 @@ tuneToggle.addEventListener('click', () => {
 
 registrationCapture.addEventListener('click', registerParticipant);
 registrationPrint.addEventListener('click', () => window.print());
-function cycleRegistrationBackground() {
-  const backgrounds = ['canteen', 'br_class', 'entrance', 'roof'];
-  const labels = { canteen: 'Canteen', br_class: 'br_class', entrance: 'Entrance', roof: 'Roof' };
-  const currentIndex = backgrounds.indexOf(registrationPhoto.background);
-  const background = backgrounds[(currentIndex + 1) % backgrounds.length];
+const REGISTRATION_BACKGROUNDS = ['canteen', 'br_class', 'entrance', 'roof'];
+const REGISTRATION_BACKGROUND_LABELS = {
+  canteen: 'Canteen',
+  br_class: 'br_class',
+  entrance: 'Entrance',
+  roof: 'Roof',
+};
+
+function setRegistrationBackground(background) {
+  if (!REGISTRATION_BACKGROUNDS.includes(background)) return;
   registrationPhoto.setBackground(background);
-  const nextBackground = backgrounds[(currentIndex + 2) % backgrounds.length];
-  registrationBackground.textContent = `Background: ${labels[background]}`;
-  registrationBackground.setAttribute('aria-label', `Switch to ${labels[nextBackground]} background`);
+  const index = REGISTRATION_BACKGROUNDS.indexOf(background);
+  const nextBackground = REGISTRATION_BACKGROUNDS[(index + 1) % REGISTRATION_BACKGROUNDS.length];
+  registrationBackground.textContent = `Background: ${REGISTRATION_BACKGROUND_LABELS[background]}`;
+  registrationBackground.setAttribute(
+    'aria-label',
+    `Switch to ${REGISTRATION_BACKGROUND_LABELS[nextBackground]} background`,
+  );
+}
+
+async function syncRegistrationBackground() {
+  try {
+    const state = await listShowMedia();
+    setRegistrationBackground(state.registrationBackground);
+  } catch (error) {
+    console.error('registration background sync failed', error);
+    registrationMessage = `Could not load shared registration settings: ${error.message}`;
+    updateRegistrationControls(latestFace);
+  }
+}
+
+function cycleRegistrationBackground() {
+  const currentIndex = REGISTRATION_BACKGROUNDS.indexOf(registrationPhoto.background);
+  const background = REGISTRATION_BACKGROUNDS[(currentIndex + 1) % REGISTRATION_BACKGROUNDS.length];
+  setRegistrationBackground(background);
+  void saveShowSetting({ registrationBackground: background }).catch((error) => {
+    console.error('registration background save failed', error);
+    registrationMessage = `Background changed here but could not sync: ${error.message}`;
+    updateRegistrationControls(latestFace);
+  });
 }
 registrationBackground.addEventListener('click', cycleRegistrationBackground);
 if (registrationMode) {
@@ -1180,12 +1217,23 @@ function startRandomMode() {
 }
 
 if (registrationMode) {
+  if (!registrationShowMode) mountRegistrationShowHud();
+  void syncRegistrationBackground();
+  const registrationSettingsTimer = window.setInterval(() => void syncRegistrationBackground(), 3000);
+  if (import.meta.hot) {
+    import.meta.hot.on(SHOW_MEDIA_UPDATED_EVENT, () => void syncRegistrationBackground());
+  }
   void syncRegistrationAppearance();
   const registrationSyncTimer = window.setInterval(() => void syncRegistrationAppearance(), 1500);
-  window.addEventListener('pagehide', () => window.clearInterval(registrationSyncTimer), { once: true });
+  window.addEventListener('pagehide', () => {
+    window.clearInterval(registrationSyncTimer);
+    window.clearInterval(registrationSettingsTimer);
+  }, { once: true });
 }
 
-if (new URLSearchParams(location.search).has('stage')) {
+if (registrationShowMode) {
+  hideGate();
+} else if (new URLSearchParams(location.search).has('stage')) {
   hideGate();
   const hues = [24, 200, 330, 90];
   for (let i = 0; i < hues.length; i += 1) {

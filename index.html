@@ -61,6 +61,26 @@
           <button id="registration-print" type="button">Print QR codes</button>
           <button id="registration-background" type="button" aria-label="Switch to br_class background">Background: Canteen</button>
         </div>
+        <section id="registration-show-tools" aria-label="Slideshow media">
+          <h2>Slideshow media</h2>
+          <p>Upload images or videos shared by every registration device.</p>
+          <form id="registration-show-upload">
+            <label for="registration-show-files">Images and videos</label>
+            <input id="registration-show-files" type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm" multiple />
+            <button type="submit">Upload selected files</button>
+          </form>
+          <p id="registration-show-status" role="status">Loading slideshow media…</p>
+          <div id="registration-show-class-photo">
+            <img id="registration-show-class-photo-thumbnail" alt="Class photo thumbnail" />
+            <div>
+              <strong>Class photo</strong>
+              <label for="registration-show-class-photo-duration">Duration (seconds)</label>
+              <input id="registration-show-class-photo-duration" type="number" min="1" max="3600" step="1" value="10" />
+            </div>
+          </div>
+          <ul id="registration-show-list"></ul>
+          <a id="registration-show-link" href="?mode=reg&amp;show" target="_blank" rel="noopener">Open slideshow</a>
+        </section>
         <p id="registration-count">0 participants registered</p>
         <div id="registration-cards"></div>
       </section>

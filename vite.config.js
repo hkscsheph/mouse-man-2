@@ -1,11 +1,12 @@
 import { defineConfig } from 'vite';
-import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import https from 'node:https';
 import { createRequire } from 'node:module';
 import net from 'node:net';
-import { resolve } from 'node:path';
+import { basename, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { removeStoredMice } from './src/local-transfer-store.js';
 
@@ -14,6 +15,20 @@ const legacyMouseStore = resolve(fileURLToPath(new URL('.', import.meta.url)), '
 const localTransferStore = process.env.TRANSFER_DIR
   ? resolve(process.env.TRANSFER_DIR)
   : resolve(fileURLToPath(new URL('.', import.meta.url)), '.dev-data', 'transfer');
+const localShowStore = resolve(fileURLToPath(new URL('.', import.meta.url)), '.dev-data', 'show');
+const showSettingsPath = resolve(localShowStore, '.settings.json');
+const showMediaTypes = new Map([
+  ['.gif', 'image/gif'],
+  ['.jpeg', 'image/jpeg'],
+  ['.jpg', 'image/jpeg'],
+  ['.png', 'image/png'],
+  ['.webp', 'image/webp'],
+  ['.mp4', 'video/mp4'],
+  ['.webm', 'video/webm'],
+]);
+const MAX_SHOW_MEDIA_BYTES = 100 * 1024 * 1024;
+const DEFAULT_SHOW_DURATION = 10;
+const registrationBackgrounds = new Set(['canteen', 'br_class', 'entrance', 'roof']);
 const transferPerspectivePath = resolve(
   fileURLToPath(new URL('.', import.meta.url)),
   'src',
@@ -310,7 +325,7 @@ async function localTransferApi(req, res) {
       return;
     }
     const id = new URL(req.url, 'http://localhost').searchParams.get('id');
-    const stores = [localTransferStore, legacyMouseStore];
+    const stores = id ? [localTransferStore, legacyMouseStore] : [localTransferStore];
     if (id && !validMouseId.test(id)) {
       sendJson(res, 400, { error: 'invalid id' });
       return;
@@ -669,6 +684,258 @@ function localIpcamApi(req, res) {
   pump(target, 3);
 }
 
+function showMediaPath(name) {
+  if (typeof name !== 'string' || !name || basename(name) !== name || name.includes('\0')) return null;
+  const extension = extname(name).toLowerCase();
+  if (!showMediaTypes.has(extension)) return null;
+  return resolve(localShowStore, name);
+}
+
+function showUploadName(inputName) {
+  if (typeof inputName !== 'string' || !inputName || basename(inputName) !== inputName) return null;
+  const cleanName = inputName.normalize('NFC')
+    .replace(/[^\p{L}\p{N}._ -]/gu, '_')
+    .replace(/^\.+/, '')
+    .trim();
+  const extension = extname(cleanName).toLowerCase();
+  if (!showMediaTypes.has(extension)) return null;
+  const stem = cleanName.slice(0, -extension.length).replace(/[. ]+$/g, '').slice(0, 80) || 'media';
+  return `${stem}-${randomUUID()}${extension}`;
+}
+
+function validShowDuration(value) {
+  const duration = Number(value);
+  return Number.isInteger(duration) && duration >= 1 && duration <= 3600 ? duration : null;
+}
+
+async function readShowSettings() {
+  let stored = {};
+  try {
+    stored = JSON.parse(await readFile(showSettingsPath, 'utf8'));
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) stored = {};
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  const mediaDurations = {};
+  for (const [name, value] of Object.entries(stored.mediaDurations || {})) {
+    const duration = validShowDuration(value);
+    if (duration !== null && showMediaPath(name)) mediaDurations[name] = duration;
+  }
+  return {
+    classPhotoDuration: validShowDuration(stored.classPhotoDuration) ?? DEFAULT_SHOW_DURATION,
+    mediaDurations,
+    registrationBackground: registrationBackgrounds.has(stored.registrationBackground)
+      ? stored.registrationBackground
+      : 'canteen',
+  };
+}
+
+async function writeShowSettings(settings) {
+  await mkdir(localShowStore, { recursive: true });
+  const temporaryPath = `${showSettingsPath}.${randomUUID()}.tmp`;
+  await writeFile(temporaryPath, `${JSON.stringify(settings, null, 2)}\n`, 'utf8');
+  await rm(showSettingsPath, { force: true });
+  await rename(temporaryPath, showSettingsPath);
+}
+
+let showSettingsWrite = Promise.resolve();
+
+function updateShowSettings(update) {
+  const operation = showSettingsWrite.then(async () => {
+    const settings = update(await readShowSettings());
+    await writeShowSettings(settings);
+    return settings;
+  });
+  showSettingsWrite = operation.catch(() => {});
+  return operation;
+}
+
+function notifyShowMediaUpdated(server, data) {
+  server.ws?.send({
+    type: 'custom',
+    event: 'show-media-updated',
+    data,
+  });
+}
+
+async function localShowApi(req, res, server) {
+  if (req.method === 'OPTIONS') {
+    sendJson(res, 204, {});
+    return;
+  }
+  const params = new URL(req.url, 'http://localhost').searchParams;
+  const name = params.get('name');
+
+  if (req.method === 'GET' && !name) {
+    const settings = await readShowSettings();
+    let names;
+    try {
+      names = await readdir(localShowStore, { withFileTypes: true });
+    } catch (error) {
+      if (error.code === 'ENOENT') {
+        sendJson(res, 200, { items: [], ...settings });
+        return;
+      }
+      throw error;
+    }
+    const items = [];
+    for (const entry of names) {
+      if (!entry.isFile() || !showMediaPath(entry.name)) continue;
+      const info = await stat(resolve(localShowStore, entry.name));
+      items.push({
+        name: entry.name,
+        size: info.size,
+        type: showMediaTypes.get(extname(entry.name).toLowerCase()),
+        updatedAt: info.mtimeMs,
+        duration: settings.mediaDurations[entry.name] || DEFAULT_SHOW_DURATION,
+      });
+    }
+    items.sort((a, b) => a.updatedAt - b.updatedAt || a.name.localeCompare(b.name));
+    sendJson(res, 200, { items, ...settings });
+    return;
+  }
+
+  if (req.method === 'GET' && name) {
+    const filePath = showMediaPath(name);
+    if (!filePath) {
+      sendJson(res, 400, { error: 'invalid media name' });
+      return;
+    }
+    try {
+      const body = await readFile(filePath);
+      res.statusCode = 200;
+      res.setHeader('content-type', showMediaTypes.get(extname(name).toLowerCase()));
+      res.setHeader('content-length', body.length);
+      res.setHeader('cache-control', 'no-store');
+      res.setHeader('x-content-type-options', 'nosniff');
+      res.end(body);
+    } catch (error) {
+      if (error.code === 'ENOENT') {
+        sendJson(res, 404, { error: 'media not found' });
+        return;
+      }
+      throw error;
+    }
+    return;
+  }
+
+  if (req.method === 'POST' && params.has('settings')) {
+    const input = await readJsonBody(req, 16 * 1024);
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      sendJson(res, 400, { error: 'invalid slideshow setting' });
+      return;
+    }
+    let updated;
+    if (Object.hasOwn(input, 'classPhotoDuration')) {
+      const duration = validShowDuration(input.classPhotoDuration);
+      if (duration === null) {
+        sendJson(res, 400, { error: 'duration must be a whole number from 1 to 3600 seconds' });
+        return;
+      }
+      updated = await updateShowSettings((settings) => ({ ...settings, classPhotoDuration: duration }));
+    } else if (Object.hasOwn(input, 'registrationBackground')) {
+      if (!registrationBackgrounds.has(input.registrationBackground)) {
+        sendJson(res, 400, { error: 'invalid registration background' });
+        return;
+      }
+      updated = await updateShowSettings((settings) => ({
+        ...settings,
+        registrationBackground: input.registrationBackground,
+      }));
+    } else if (typeof input.name === 'string' && Object.hasOwn(input, 'duration')) {
+      const filePath = showMediaPath(input.name);
+      if (!filePath) {
+        sendJson(res, 400, { error: 'media duration must be a whole number from 1 to 3600 seconds' });
+        return;
+      }
+      if (input.duration === null) {
+        updated = await updateShowSettings((settings) => {
+          const mediaDurations = { ...settings.mediaDurations };
+          delete mediaDurations[input.name];
+          return { ...settings, mediaDurations };
+        });
+      } else {
+        const duration = validShowDuration(input.duration);
+        if (duration === null) {
+          sendJson(res, 400, { error: 'media duration must be a whole number from 1 to 3600 seconds' });
+          return;
+        }
+        try {
+          await stat(filePath);
+        } catch (error) {
+          if (error.code === 'ENOENT') {
+            sendJson(res, 404, { error: 'media not found' });
+            return;
+          }
+          throw error;
+        }
+        updated = await updateShowSettings((settings) => ({
+          ...settings,
+          mediaDurations: { ...settings.mediaDurations, [input.name]: duration },
+        }));
+      }
+    } else {
+      sendJson(res, 400, { error: 'invalid slideshow setting' });
+      return;
+    }
+    notifyShowMediaUpdated(server, { action: 'settings' });
+    sendJson(res, 200, updated);
+    return;
+  }
+
+  if (req.method === 'POST') {
+    const storedName = showUploadName(name);
+    if (!storedName) {
+      req.resume();
+      sendJson(res, 400, { error: 'use a filename ending in PNG, JPEG, GIF, WebP, MP4, or WebM' });
+      return;
+    }
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > MAX_SHOW_MEDIA_BYTES) {
+        req.resume();
+        const error = new Error('media file exceeds 100 MB');
+        error.statusCode = 413;
+        throw error;
+      }
+      chunks.push(chunk);
+    }
+    if (!size) {
+      sendJson(res, 400, { error: 'media file is empty' });
+      return;
+    }
+    await mkdir(localShowStore, { recursive: true });
+    await writeFile(resolve(localShowStore, storedName), Buffer.concat(chunks), { flag: 'wx' });
+    notifyShowMediaUpdated(server, { action: 'uploaded', name: storedName });
+    sendJson(res, 201, { name: storedName });
+    return;
+  }
+
+  if (req.method === 'DELETE') {
+    const filePath = showMediaPath(name);
+    if (!filePath) {
+      sendJson(res, 400, { error: 'invalid media name' });
+      return;
+    }
+    try {
+      await rm(filePath);
+    } catch (error) {
+      if (error.code === 'ENOENT') {
+        sendJson(res, 404, { error: 'media not found' });
+        return;
+      }
+      throw error;
+    }
+    notifyShowMediaUpdated(server, { action: 'removed', name });
+    sendJson(res, 200, { name, deleted: true });
+    return;
+  }
+
+  sendJson(res, 405, { error: 'method not allowed' });
+}
+
 function localMouseApiPlugin() {
   function register(server) {
     moveLegacyMiceIntoTransfer().catch((error) => {
@@ -698,6 +965,16 @@ function localMouseApiPlugin() {
           return;
         }
         sendJson(res, 500, { error: 'storage request failed' });
+      });
+    });
+    server.middlewares.use('/api/show', (req, res, next) => {
+      localShowApi(req, res, server).catch((error) => {
+        console.error('local show media API request failed', error);
+        if (res.headersSent) {
+          next(error);
+          return;
+        }
+        sendJson(res, error.statusCode || 500, { error: error.message || 'show media request failed' });
       });
     });
     server.middlewares.use('/api/ipcam', (req, res, next) => {

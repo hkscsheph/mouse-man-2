@@ -508,12 +508,24 @@ body.transfer-mode #share {
   display: none;
 }
 
+#transfer-background {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background-color: #cbb896;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
 body.transfer-mode #stage-photo {
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
   max-height: none;
+  z-index: 1;
+  background: transparent;
 }
 
 #transfer-card {
@@ -977,6 +989,210 @@ body.registration-mode.registration-hud-hidden #cam {
   width: 96px;
   height: 96px;
   background: #fff;
+}
+
+#registration-show-tools {
+  margin: 14px 0;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 241, 232, 0.25);
+}
+
+#registration-show-tools h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+#registration-show-tools p {
+  margin: 0 0 8px;
+}
+
+#registration-show-upload {
+  display: grid;
+  gap: 8px;
+}
+
+#registration-show-files {
+  box-sizing: border-box;
+  width: 100%;
+  color: inherit;
+  font: inherit;
+}
+
+#registration-show-upload button,
+#registration-show-list button {
+  border: 0;
+  border-radius: 6px;
+  padding: 7px 9px;
+  color: #fff;
+  background: #6d554b;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#registration-show-upload button:disabled,
+#registration-show-list button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+#registration-show-status {
+  min-height: 1.4em;
+  overflow-wrap: anywhere;
+}
+
+#registration-show-list {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+#registration-show-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+#registration-show-list li span,
+#registration-show-item-details span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#registration-show-class-photo,
+.registration-show-item-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+#registration-show-class-photo {
+  grid-template-columns: 80px minmax(0, 1fr);
+  align-items: center;
+  margin: 8px 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(255, 241, 232, 0.1);
+}
+
+#registration-show-class-photo-thumbnail,
+.registration-show-thumbnail {
+  display: block;
+  width: 80px;
+  height: 56px;
+  border-radius: 4px;
+  background: #261b17;
+  object-fit: cover;
+}
+
+#registration-show-class-photo div,
+.registration-show-item-details {
+  min-width: 0;
+}
+
+#registration-show-class-photo label,
+.registration-show-item-details label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+
+#registration-show-class-photo input,
+.registration-show-item-details input {
+  box-sizing: border-box;
+  width: 76px;
+  min-width: 0;
+  padding: 3px 4px;
+  border: 1px solid rgba(255, 241, 232, 0.4);
+  border-radius: 4px;
+  font: inherit;
+}
+
+#registration-show-list li .registration-show-item-details {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+}
+
+#registration-show-list button {
+  justify-self: start;
+  padding: 5px 8px;
+  background: #9c2635;
+}
+
+#registration-show-link {
+  color: #ffd5c4;
+  font-weight: 600;
+}
+
+body.registration-show-mode {
+  margin: 0;
+  overflow: hidden;
+  background: #000;
+}
+
+body.registration-show-mode > :not(#registration):not(#registration-show):not(script) {
+  display: none !important;
+}
+
+body.registration-show-mode #registration {
+  position: fixed;
+  inset: 0;
+  display: block;
+  z-index: 1;
+  overflow: hidden;
+}
+
+body.registration-show-mode #registration-panel {
+  display: none !important;
+}
+
+body.registration-show-mode #registration-photo {
+  display: block;
+}
+
+#registration-show {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  z-index: 10;
+  z-index: 10;
+  background: #000;
+  color: #fff;
+  font: 16px/1.4 "Segoe UI", sans-serif;
+}
+
+#registration-show-message {
+  margin: 16px;
+  text-align: center;
+}
+
+#registration-show-frame {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.registration-show-slide {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transform: scale(1.025);
+  transition: opacity 800ms ease, transform 9000ms linear;
+}
+
+.registration-show-slide.visible {
+  opacity: 1;
+  transform: scale(1);
 }
 
 @media print {

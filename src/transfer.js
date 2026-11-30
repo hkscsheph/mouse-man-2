@@ -8,6 +8,7 @@ import {
   saveTransferPerspective,
   transferPhotoUrl,
 } from './transfer-folder.js';
+import { listShowMedia, SHOW_MEDIA_UPDATED_EVENT } from './show-media.js';
 
 document.title = 'Transfer — Mouse Exhibition';
 document.body.classList.add('transfer-mode');
@@ -20,6 +21,10 @@ for (const id of ['gate', 'tune-toggle', 'tune', 'share', 'cam', 'view']) {
 const photoCanvas = document.createElement('canvas');
 photoCanvas.id = 'stage-photo';
 photoCanvas.setAttribute('aria-label', 'Class photo from the shared registration folder');
+const transferBackground = document.createElement('div');
+transferBackground.id = 'transfer-background';
+transferBackground.setAttribute('aria-hidden', 'true');
+document.body.prepend(transferBackground);
 document.body.prepend(photoCanvas);
 
 const status = document.createElement('p');
@@ -29,7 +34,7 @@ status.setAttribute('role', 'status');
 status.textContent = 'Waiting for the shared folder…';
 document.body.appendChild(status);
 
-const photo = createStagePhoto(photoCanvas, { idle: true });
+const photo = createStagePhoto(photoCanvas, { idle: true, showBackdrop: false });
 const card = document.createElement('div');
 card.id = 'transfer-card';
 card.hidden = true;
@@ -55,6 +60,26 @@ let syncing = false;
 let uniformsEnabled = DEFAULT_STAGE_UNIFORM_ENABLED;
 let spacePressed = false;
 let statusHiddenByUser = false;
+let currentRegistrationBackground = '';
+
+const transferBackgroundFiles = {
+  canteen: 'canteen_mouseview.webp',
+  br_class: 'br_mouseview.webp',
+  entrance: 'entrance_mouseview.webp',
+  roof: 'roof_mouseview.webp',
+};
+
+async function syncRegistrationBackground() {
+  try {
+    const state = await listShowMedia();
+    const filename = transferBackgroundFiles[state.registrationBackground];
+    if (!filename || state.registrationBackground === currentRegistrationBackground) return;
+    currentRegistrationBackground = state.registrationBackground;
+    transferBackground.style.backgroundImage = `url("${import.meta.env.BASE_URL}${filename}")`;
+  } catch (error) {
+    console.error('transfer background sync failed', error);
+  }
+}
 
 function layout() {
   photoCanvas.style.width = '100%';
@@ -133,8 +158,14 @@ void loadTransferPerspective()
     console.error(error);
     showStatus('Could not load the perspective config.');
   });
+void syncRegistrationBackground();
+const backgroundSyncTimer = window.setInterval(() => void syncRegistrationBackground(), 3000);
+if (import.meta.hot) {
+  import.meta.hot.on(SHOW_MEDIA_UPDATED_EVENT, () => void syncRegistrationBackground());
+}
 void syncFolder();
 setInterval(() => void syncFolder(), 1500);
+window.addEventListener('pagehide', () => window.clearInterval(backgroundSyncTimer), { once: true });
 
 window.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {

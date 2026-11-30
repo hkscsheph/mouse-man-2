@@ -13,6 +13,7 @@
 | `?mode=stage` | 主舞台。上方是像素追逐，下方是最多 30 隻、三排各十隻的 3D 合照。這個畫面只負責顯示，不掃描、也不接受按鍵。 |
 | `?mode=signal` | 舞台訊號。用鏡頭或區域網路 IP 攝影機掃 QR，並把入場、吃鼠、抓痕放大，以及 `1` 到 `5` 的物件訊號送給主舞台。 |
 | `?mode=trans` | 傳輸畫面。只顯示主舞台下半的 3D 合照，並依序讀取共用資料夾裡的報到資料。 |
+| `?mode=reg&show` | 播放由報到 HUD 管理的共用圖片與影片投影片。 |
 
 遠端裝置透過 HTTP 使用 `?mode=reg` 時，Chrome 可能會封鎖鏡頭。請在該裝置開啟 `chrome://flags/#unsafely-treat-insecure-origin-as-secure`，將網站來源（例如 `http://192.168.1.20:5173`，不要加路徑）加入 **Insecure origins treated as secure**，設為 **Enabled** 後重新啟動 Chrome。此設定會降低安全性；正式使用請改用 HTTPS。
 
@@ -24,7 +25,9 @@
 
 報到使用男生班剪影，不依臉判斷性別。剪影來自 `polygons_boy.json`。`P` 開關印表機模式。開啟時，每次報到成功會印一張：第一行是「竄 」加上本機時間 `yyyymmdd hhMM` 再加上「 🐈」，第二行是全寬 QR，第三行是 🐭🐁🪤🐀🐹🧀。印表機要能從 `npm run dev` 連到 `192.168.0.191:9100`。老鼠 json 與學生卡 png 都放在同一個資料夾 `.dev-data/transfer/`（可用 `TRANSFER_DIR` 改位置）。印出的 QR 由訊號頁的鏡頭或 IP 攝影機掃到後，主舞台用該資料夾裡的 json 還原那隻老鼠。
 
-在 `?mode=reg` 按 `Ctrl+Z` 可刪除最近一次報到的老鼠；按 `Ctrl+C` 並確認後可清除 `.dev-data` 裡的老鼠資料檔，不會刪除其他檔案。
+在 `?mode=reg` 按 `Ctrl+Z` 可刪除最近一次報到的老鼠；按 `Ctrl+C` 並確認後只會清除 `.dev-data/transfer/` 裡的老鼠 JSON/PNG，不會碰 `.dev-data/show/` 或其他資料夾。
+
+報到 HUD 的 **Slideshow media** 可上傳或移除 PNG、JPEG、GIF、WebP、MP4 與 WebM，並可為每個媒體及班級合照設定播放秒數；合照預設 10 秒。檔案與設定共用儲存在 `.dev-data/show/`；開啟 `?mode=reg&show` 會依序淡入輪播班級合照及媒體。連到同一台伺服器的裝置會即時收到更新，並定期重新整理作為備援。報到模式選取的背景也會同步到 `?mode=trans`。
 
 | 按鍵 | 動作 |
 | --- | --- |
@@ -81,6 +84,7 @@ npm run stage:osc
 | `?mode=stage` | **Main stage** — view only. Pixel chase and class photo follow signals. |
 | `?mode=signal` | **Stage signals** — scan QR codes from the webcam or a local IP camera and send every stage event. OSC can trigger the same options |
 | `?mode=reg` | **Registration** — capture participants into the class photo and print their QR codes |
+| `?mode=reg&show` | **Registration slideshow** — play shared images and videos managed by the registration HUD |
 | `?mode=trans` | **Transfer display** — the stage class photo only, filled from the shared registration folder |
 
 Legacy demo mice on the default route still work with `?stage` (without `mode=stage`).
@@ -95,7 +99,9 @@ Registration starts with the black-cat teacher alone in the class scene. Each ca
 
 Multiple registration devices synchronize the class-photo portraits, participant count, and QR cards by polling the same shared transfer folder every 1.5 seconds. Open each device against the same server/folder; registrations made against separate local folders will not synchronize.
 
-In registration mode, **Ctrl+Z** removes the most recently captured participant and its saved files. **Ctrl+C** asks for confirmation, then removes all mouse JSON/PNG files from the local transfer and legacy mouse folders while preserving unrelated files.
+The registration HUD's **Slideshow media** section uploads or removes PNG, JPEG, GIF, WebP, MP4, and WebM files in `.dev-data/show/`. Each media file and the class-photo slide have a numeric duration in seconds; the class-photo duration defaults to 10 seconds. Open `?mode=reg&show` for a full-screen fading slideshow of the class photo and uploaded media. Connected devices receive immediate server notifications, with periodic refresh as a fallback, so they share media durations and the selected registration background. `?mode=trans` follows that shared background selection.
+
+In registration mode, **Ctrl+Z** removes the most recently captured participant and its saved files. **Ctrl+C** asks for confirmation, then removes mouse JSON/PNG files only from `.dev-data/transfer/`; slideshow media and other data folders are left untouched.
 
 ## Transfer display (`?mode=trans`)
 
