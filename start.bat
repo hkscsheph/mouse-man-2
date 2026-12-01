@@ -12,9 +12,16 @@ if not exist "node_modules\vite\bin\vite.js" (
     exit /b 1
   )
 )
-powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'node.exe' -and ($_.CommandLine -like '*2627-20A-AC-MultiStation*vite*' -or $_.CommandLine -like '*2627-20A-AC-MultiStation*stage-osc*' -or $_.CommandLine -like '*mouse-man-2*vite*') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"
-start "Mouse Man OSC" /D "%~dp0" cmd /k npm run stage:osc
-npm run dev -- --strictPort
+powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'node.exe' -and ($_.CommandLine -like '*2627-20A-AC-MultiStation*vite*' -or $_.CommandLine -like '*2627-20A-AC-MultiStation*stage-osc*' -or $_.CommandLine -like '*mouse-man-2*vite*' -or $_.CommandLine -like '*mouse-man-2*stage-osc*') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"
+echo Building production site...
+call npm run build
+if errorlevel 1 (
+  echo Build failed.
+  pause
+  exit /b 1
+)
+start "OSC+WS" /D "%~dp0" cmd /k "set NODE_ENV=production&& node scripts/stage-osc.mjs"
+start "Multistation" /D "%~dp0" cmd /k "set NODE_ENV=production&& npm run preview -- --strictPort"
 goto :eof
 :missing
 echo Node.js was not found. Install it from https://nodejs.org and run this file again.
