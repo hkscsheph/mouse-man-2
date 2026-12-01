@@ -42,8 +42,8 @@ export function stageBuildingRowOffsets(widths, availableWidth, scale) {
 }
 
 export const STAGE_WELCOME_LINES = [
-  '【歡迎來到創作週！】',
-  '【Welcome to the Project Week】',
+  '【歡迎來到創作週!】',
+  '【Welcome to the Project Week!】',
 ];
 export const STAGE_WELCOME_HOLD = 4;
 export const STAGE_WELCOME_SLIDE = 1.6;

@@ -156,7 +156,7 @@ const welcomeEl = document.createElement('div');
 welcomeEl.id = 'stage-welcome';
 welcomeEl.hidden = true;
 welcomeEl.setAttribute('aria-hidden', 'true');
-welcomeEl.innerHTML = '<p>【歡迎來到創作週！】</p><p>【Welcome to the Project Week】</p>';
+welcomeEl.innerHTML = '<p>【歡迎來到創作週!】</p><p>【Welcome to the Project Week!】</p>';
 document.body.appendChild(welcomeEl);
 
 function placeWelcome(state) {
