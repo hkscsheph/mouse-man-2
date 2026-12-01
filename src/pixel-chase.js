@@ -45,8 +45,9 @@ export const STAGE_WELCOME_LINES = [
   '【歡迎來到創作週！】',
   '【Welcome to the Project Week】',
 ];
-export const STAGE_WELCOME_HOLD = 5;
+export const STAGE_WELCOME_HOLD = 4;
 export const STAGE_WELCOME_SLIDE = 1.6;
+export const STAGE_WELCOME_LEAVE_DELAY = 0.5;
 
 export function smoothStep(k) {
   const t = Math.min(1, Math.max(0, k));
@@ -66,10 +67,11 @@ export function welcomeEntranceX(progress, restX, offX) {
 }
 
 /** Horizontal position of the welcome block. `offX` is fully off the right edge. */
-export function welcomeTextX(phase, t, restX, offX, slide = STAGE_WELCOME_SLIDE) {
+export function welcomeTextX(phase, t, restX, offX, slide = STAGE_WELCOME_SLIDE, leaveDelay = 0) {
   if (phase === 'hold') return restX;
   if (phase === 'in') return offX + (restX - offX) * smoothStep(t / slide);
-  return restX + (offX - restX) * smoothStep(t / slide);
+  const elapsed = Math.max(0, t - leaveDelay);
+  return restX + (offX - restX) * smoothStep(elapsed / slide);
 }
 
 /** The running cat enters from the left and chases the welcome text off to the right. */
@@ -81,12 +83,18 @@ export function welcomeCatX(t, homeX, offX, slide = STAGE_WELCOME_SLIDE) {
  * @param {{ phase: 'in' | 'hold' | 'out', t: number } | null} state
  * @returns {{ phase: 'in' | 'hold' | 'out', t: number } | null}
  */
-export function advanceStageWelcome(state, dt, hold = STAGE_WELCOME_HOLD, slide = STAGE_WELCOME_SLIDE) {
+export function advanceStageWelcome(
+  state,
+  dt,
+  hold = STAGE_WELCOME_HOLD,
+  slide = STAGE_WELCOME_SLIDE,
+  leaveDelay = 0,
+) {
   if (!state) return null;
   let { phase, t } = state;
   let left = dt;
   while (left > 0) {
-    const limit = phase === 'hold' ? hold : slide;
+    const limit = phase === 'hold' ? hold : phase === 'out' ? slide + leaveDelay : slide;
     const room = limit - t;
     if (room > 0 && left < room) return { phase, t: t + left };
     left -= Math.max(0, room);
@@ -1381,6 +1389,23 @@ export function createPixelChase(canvas, options = {}) {
 
   let welcomePublished = false;
 
+  function syncWelcomeEntrance(progress) {
+    if (!stageMode || catOnStage || (welcome && !welcome.external)) return;
+    const value = Math.min(1, Math.max(0, Number(progress) || 0));
+    if (!welcome) {
+      welcome = { phase: 'in', t: 0, progress: 0, external: true, origin: width, home: 0 };
+    }
+    if (welcome.phase !== 'in') return;
+    welcome.progress = value;
+    welcome.origin = width;
+    welcome.home = 0;
+    if (value >= 1) {
+      welcome.phase = 'hold';
+      welcome.t = 0;
+    }
+    publishWelcome();
+  }
+
   function publishWelcome() {
     if (typeof options.onWelcome !== 'function') return;
     if (!welcome && !welcomePublished) return;
@@ -1731,7 +1756,9 @@ export function createPixelChase(canvas, options = {}) {
     const catSpeed = 1 + catSpeedVariation * Math.sin(now * 0.0005);
     scroll += dt * 64 * catSpeed;
     catRunTime += dt * catSpeed;
-    if (welcome?.phase === 'in') {
+    if (welcome?.phase === 'in' && welcome.external) {
+      // The bottom-stage mouse drives this entrance.
+    } else if (welcome?.phase === 'in') {
       const entrance = firstMouseEntrance();
       welcome.progress = entrance.progress;
       welcome.origin = entrance.origin;
@@ -1741,7 +1768,13 @@ export function createPixelChase(canvas, options = {}) {
         welcome.t = 0;
       }
     } else if (welcome) {
-      const nextWelcome = advanceStageWelcome(welcome, dt);
+      const nextWelcome = advanceStageWelcome(
+        welcome,
+        dt,
+        STAGE_WELCOME_HOLD,
+        STAGE_WELCOME_SLIDE,
+        STAGE_WELCOME_LEAVE_DELAY,
+      );
       if (!nextWelcome) catOnStage = true;
       welcome = nextWelcome;
     }
@@ -2205,6 +2238,7 @@ export function createPixelChase(canvas, options = {}) {
       return spriteScale;
     },
     addMouse,
+    syncWelcomeEntrance,
     removeMouse,
     clearMice,
     listMouseIds,

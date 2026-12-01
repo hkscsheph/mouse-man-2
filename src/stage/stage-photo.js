@@ -769,6 +769,7 @@ export function createStagePhoto(canvas, {
   function advanceEntrance(entry, now) {
     const motion = entry.entrance;
     if (!motion) return;
+    motion.onProgress?.(smoothStep((now - motion.t0) / motion.walkMs));
     const pose = slotPose(entry.slot, rowRise, showTeacher);
     const elapsed = now - motion.t0;
     const gait = Math.sin(elapsed / 1000 * 9);
@@ -798,7 +799,7 @@ export function createStagePhoto(canvas, {
     finishEntrance(entry, true);
   }
 
-  function playEntrance(entry) {
+  function playEntrance(entry, onProgress) {
     if (!entry || entry.eaten || !roster.includes(entry)) return Promise.resolve(false);
     if (entry.entrance) return entry.entrance.promise;
     frame();
@@ -826,9 +827,11 @@ export function createStagePhoto(canvas, {
       floorZ,
       legRest: legs.map((leg) => leg.rotation.x),
       armRest: arms.map((arm) => arm.rotation.x),
+      onProgress,
       resolve,
       promise,
     };
+    onProgress?.(0);
     ensureAnimate();
     frame();
     return promise;

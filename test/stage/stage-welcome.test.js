@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   STAGE_WELCOME_HOLD,
+  STAGE_WELCOME_LEAVE_DELAY,
   STAGE_WELCOME_LINES,
   STAGE_WELCOME_SLIDE,
   advanceStageWelcome,
@@ -19,7 +20,7 @@ test('welcome copy is the two project-week lines', () => {
     '【歡迎來到創作週！】',
     '【Welcome to the Project Week】',
   ]);
-  assert.equal(STAGE_WELCOME_HOLD, 5);
+  assert.equal(STAGE_WELCOME_HOLD, 4);
 });
 
 test('welcome text enters from the right, holds, then leaves to the right', () => {
@@ -52,10 +53,20 @@ test('the running cat comes in from the left and chases the text away', () => {
   assert.equal(welcomeCatX(STAGE_WELCOME_SLIDE, homeX, offLeft), homeX);
   const mid = welcomeCatX(STAGE_WELCOME_SLIDE / 2, homeX, offLeft);
   assert.ok(mid > offLeft && mid < homeX);
-  assert.ok(welcomeTextX('out', STAGE_WELCOME_SLIDE / 2, restX, offX) > restX);
+  assert.equal(STAGE_WELCOME_LEAVE_DELAY, 0.5);
+  assert.equal(
+    welcomeTextX('out', STAGE_WELCOME_LEAVE_DELAY, restX, offX, STAGE_WELCOME_SLIDE, STAGE_WELCOME_LEAVE_DELAY),
+    restX,
+  );
+  const catIn = welcomeCatX(STAGE_WELCOME_LEAVE_DELAY, homeX, offLeft);
+  assert.ok(catIn > offLeft && catIn <= homeX);
+  assert.equal(
+    welcomeTextX('out', STAGE_WELCOME_LEAVE_DELAY + STAGE_WELCOME_SLIDE, restX, offX, STAGE_WELCOME_SLIDE, STAGE_WELCOME_LEAVE_DELAY),
+    offX,
+  );
 });
 
-test('the welcome holds for five seconds before the cat enters', () => {
+test('the welcome holds for four seconds before the cat enters', () => {
   let state = { phase: 'in', t: 0 };
   state = advanceStageWelcome(state, STAGE_WELCOME_SLIDE);
   assert.deepEqual(state, { phase: 'hold', t: 0 });

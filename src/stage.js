@@ -1,4 +1,10 @@
-import { createPixelChase, welcomeEntranceX, welcomeTextX } from './pixel-chase.js';
+import {
+  STAGE_WELCOME_LEAVE_DELAY,
+  STAGE_WELCOME_SLIDE,
+  createPixelChase,
+  welcomeEntranceX,
+  welcomeTextX,
+} from './pixel-chase.js';
 import { createStagePhoto, DEFAULT_STAGE_UNIFORM_ENABLED } from './stage/stage-photo.js';
 import { createFrameRateLimiter } from './stage/frame-rate.js';
 import { createScratchSound } from './stage/stage-sound.js';
@@ -185,7 +191,7 @@ function placeWelcome(state) {
   }
   const x = state.phase === 'in'
     ? welcomeEntranceX(state.progress, restX, offX)
-    : welcomeTextX(state.phase, state.t, restX, offX);
+    : welcomeTextX(state.phase, state.t, restX, offX, STAGE_WELCOME_SLIDE, STAGE_WELCOME_LEAVE_DELAY);
   welcomeEl.style.transform = `translate3d(${x}px, 0, 0)`;
 }
 
@@ -299,15 +305,21 @@ async function classPhotoSeat(participant) {
 }
 
 let entranceChain = Promise.resolve();
+let welcomeArmed = false;
 
 function presentOnStage(fig, participant) {
   const ticket = epoch;
+  const driveWelcome = !welcomeArmed;
+  if (driveWelcome) welcomeArmed = true;
   entranceChain = entranceChain
     .catch(() => {})
     .then(async () => {
       if (ticket !== epoch) return;
       setStatus(`${participant.id} is walking on…`);
-      const arrived = await photo.playEntrance(fig);
+      const arrived = await photo.playEntrance(
+        fig,
+        driveWelcome ? (progress) => pixel.syncWelcomeEntrance(progress) : null,
+      );
       if (!arrived || ticket !== epoch) return;
       pixel.addMouse(participant.id, participant.traits.fur, { enter: true });
       if (participant.snapshot) {
@@ -401,6 +413,7 @@ function restartStage() {
   sweeping = false;
   eatQueue.length = 0;
   pixel.clearMice();
+  welcomeArmed = false;
   photo.clearRoster();
   admittedIds.clear();
   activeScannedIds.clear();
