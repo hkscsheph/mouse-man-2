@@ -12,7 +12,7 @@ if not exist "node_modules\vite\bin\vite.js" (
     exit /b 1
   )
 )
-powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'node.exe' -and ($_.CommandLine -like '*2627-20A-AC-MultiStation*vite*' -or $_.CommandLine -like '*2627-20A-AC-MultiStation*stage-osc*' -or $_.CommandLine -like '*mouse-man-2*vite*' -or $_.CommandLine -like '*mouse-man-2*stage-osc*') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"
+powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'node.exe' -and ($_.CommandLine -like '*2627-20A-AC-MultiStation*vite*' -or $_.CommandLine -like '*2627-20A-AC-MultiStation*stage-osc*' -or $_.CommandLine -like '*2627-20A-AC-MultiStation*serve.mjs*' -or $_.CommandLine -like '*mouse-man-2*vite*' -or $_.CommandLine -like '*mouse-man-2*stage-osc*' -or $_.CommandLine -like '*mouse-man-2*serve.mjs*') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"
 echo Building production site...
 call npm run build
 if errorlevel 1 (
@@ -20,8 +20,8 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-start "OSC+WS" /D "%~dp0" cmd /k "set NODE_ENV=production&& node scripts/stage-osc.mjs"
-start "Multistation" /D "%~dp0" cmd /k "set NODE_ENV=production&& npm run preview -- --strictPort"
+start "OSC+WS" /D "%~dp0" cmd /k "set NODE_ENV=production&& node ""%~dp0scripts\stage-osc.mjs"""
+start "Multistation" /D "%~dp0" cmd /k "set NODE_ENV=production&& node ""%~dp0scripts\serve.mjs"""
 goto :eof
 :missing
 echo Node.js was not found. Install it from https://nodejs.org and run this file again.
