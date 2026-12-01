@@ -22,6 +22,8 @@ test('accepts FPS and background effect controls as stage signals', () => {
   assert.equal(isStageSignal({ type: 'stageBackground' }), true);
   assert.equal(isStageSignal({ type: 'stageProgressRequest' }), true);
   assert.equal(isStageSignal({ type: 'stageProgress', in: 3, remaining: 3, event: 'sync' }), true);
+  assert.equal(isStageSignal({ type: 'stageProgress', in: 1, remaining: 1, scanned: ['abc12345'], event: 'admitted' }), true);
+  assert.equal(isStageSignal({ type: 'stageProgress', in: 1, remaining: 1, scanned: [1], event: 'admitted' }), false);
   assert.equal(isStageSignal({ type: 'stageProgress', in: -1, remaining: 3, event: 'sync' }), false);
   assert.equal(isStageSignal({ type: 'prop', kind: 'pose' }), true);
   assert.equal(isStageSignal({ type: 'station', station: 'DVC', connected: true }), true);

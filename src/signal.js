@@ -1,6 +1,7 @@
 import { createFallbackQrScanner, qrFrameReady } from './stage/stage-qr-scanner.js';
 import { resolveSignalOscUrl, SIGNAL_OSC_ROUTES, SIGNAL_OSC_UDP_PORT, STATION_NAMES, signalActionFromOsc, signalControl } from './signal/signal-osc.js';
 import { connectStageSignals } from './stage/stage-ws.js';
+import { classPhotoChipRows, registrationMinuteSecond } from './class-photo-slots.js';
 import { listTransferRecords } from './transfer-folder.js';
 
 document.title = 'Stage Signals';
@@ -32,6 +33,12 @@ root.innerHTML = `
     <p>Time: <output id="signal-time">Not started</output></p>
     <p>Eat: <output id="signal-eat-countdown">Not started</output></p>
   </section>
+  <section id="signal-pending" aria-labelledby="signal-pending-heading">
+    <h2 id="signal-pending-heading">Class photo</h2>
+    <p id="signal-pending-legend"><span data-scanned="false">Not scanned</span><span data-scanned="true">Scanned</span></p>
+    <p id="signal-pending-empty">Loading…</p>
+    <ul id="signal-pending-list"></ul>
+  </section>
   <p id="signal-status" role="status" aria-live="polite">Starting camera…</p>
   <p id="signal-ws" role="status">Connecting to the stage…</p>
   <section aria-labelledby="signal-stations-heading">
@@ -41,6 +48,11 @@ root.innerHTML = `
     </ul>
   </section>
   <p id="signal-keys">Keys match the stage: <kbd>A</kbd> focuses the id field, <kbd>B</kbd> cycles the stage background, <kbd>D</kbd> demo guest, <kbd>E</kbd> eat, <kbd>Q</kbd> scratch, <kbd>1</kbd>–<kbd>5</kbd> props, <kbd>U</kbd> uniforms, <kbd>+</kbd>/<kbd>-</kbd> size, arrows move the camera, <kbd>F</kbd> toggles background effects, <kbd>H</kbd> cycles FPS (30/45/60), <kbd>T</kbd> toggles the stage HUD.</p>
+  <form id="signal-admit">
+    <label for="signal-id">Participant QR or mouse id</label>
+    <input id="signal-id" type="text" autocomplete="off" placeholder="Paste a QR link or mouse id">
+    <button type="submit">Admit [Enter]</button>
+  </form>
   <details id="signal-osc-panel">
     <summary>OSC</summary>
     <p id="signal-osc" role="status">OSC offline</p>
@@ -61,11 +73,6 @@ root.innerHTML = `
   </section>
   <video id="signal-cam" playsinline muted autoplay aria-label="QR scanner camera"></video>
   <img id="signal-ipcam" alt="IP camera" hidden>
-  <form id="signal-admit">
-    <label for="signal-id">Participant QR or mouse id</label>
-    <input id="signal-id" type="text" autocomplete="off" placeholder="Paste a QR link or mouse id">
-    <button type="submit">Admit [Enter]</button>
-  </form>
   <section>
     <h2>Show</h2>
     <div class="signal-actions">
@@ -120,9 +127,14 @@ const ipcamForm = root.querySelector('#signal-ipcam-form');
 const ipcamInput = root.querySelector('#signal-ipcam-url');
 const admitForm = root.querySelector('#signal-admit');
 const admitInput = root.querySelector('#signal-id');
+const pendingList = root.querySelector('#signal-pending-list');
+const pendingEmpty = root.querySelector('#signal-pending-empty');
+const pendingLegend = root.querySelector('#signal-pending-legend');
 const SOURCE_KEY = 'signal-camera-source';
 const URL_KEY = 'signal-camera-url';
 let registeredCount = 0;
+let registeredIds = [];
+const scannedIds = new Set();
 let stageInCount = 0;
 let runStartedAt = 0;
 let runDurationMs = 0;
@@ -142,16 +154,51 @@ function formatClock(totalSeconds) {
     : `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`;
 }
 
+function renderPendingMice() {
+  const rows = classPhotoChipRows(registeredIds);
+  const hasMice = registeredIds.length > 0;
+  pendingList.replaceChildren(...rows.map((row) => {
+    const item = document.createElement('li');
+    item.className = 'signal-pending-row';
+    for (const [column, id] of row.entries()) {
+      if (!id) continue;
+      const scanned = scannedIds.has(id);
+      const label = registrationMinuteSecond(id);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.mouseId = id;
+      button.dataset.scanned = scanned ? 'true' : 'false';
+      button.style.gridColumn = String(column + 1);
+      button.textContent = label;
+      button.title = id;
+      button.setAttribute('aria-label', `${label}, ${scanned ? 'scanned' : 'not scanned'}`);
+      item.append(button);
+    }
+    return item;
+  }));
+  pendingList.hidden = !hasMice;
+  pendingLegend.hidden = !hasMice;
+  pendingEmpty.hidden = hasMice;
+  if (hasMice) return;
+  if (transferListFailed) pendingEmpty.textContent = 'Unavailable';
+  else if (regCountEl.textContent === 'Loading…') pendingEmpty.textContent = 'Loading…';
+  else pendingEmpty.textContent = 'No registered mice yet.';
+}
+
 async function refreshRegisteredCount() {
   try {
-    registeredCount = (await listTransferRecords()).length;
+    const entries = await listTransferRecords();
+    registeredIds = entries.map((entry) => String(entry?.id || '')).filter(Boolean);
+    registeredCount = registeredIds.length;
     regCountEl.textContent = String(registeredCount);
     transferListFailed = false;
   } catch (error) {
     if (!transferListFailed) console.error('could not read registered mouse count', error);
     transferListFailed = true;
+    registeredIds = [];
     regCountEl.textContent = 'Unavailable';
   }
+  renderPendingMice();
 }
 
 function updateRunMetrics(now = Date.now()) {
@@ -248,6 +295,13 @@ const signals = connectStageSignals({
   onMessage(message) {
     if (message.type === 'station') updateStation(message.station, message.connected);
     if (message.type === 'stageProgress') {
+      if (Array.isArray(message.scanned)) {
+        scannedIds.clear();
+        for (const id of message.scanned) {
+          if (typeof id === 'string' && id) scannedIds.add(id);
+        }
+        renderPendingMice();
+      }
       const previousInCount = stageInCount;
       stageInCount = message.in;
       if (message.event === 'eaten') {
@@ -306,6 +360,11 @@ admitForm.addEventListener('submit', (event) => {
 root.addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button || button.type === 'submit') return;
+  if (button.dataset.mouseId) {
+    admitInput.value = button.dataset.mouseId;
+    admitInput.focus();
+    return;
+  }
   if (button.dataset.source === 'webcam') {
     applyAction(signalControl('webcam'));
     return;

@@ -142,6 +142,7 @@ function publishStageProgress(event) {
     type: 'stageProgress',
     in: activeScannedIds.size,
     remaining: photo.listIds().length,
+    scanned: [...admittedIds],
     event,
   });
 }
@@ -257,10 +258,12 @@ async function admitParticipant(idHint) {
     return;
   }
   admittedIds.add(participant.id);
+  publishStageProgress('admitted');
   const seat = await classPhotoSeat(participant);
   if (ticket !== epoch) return;
   if (seat.error) {
     admittedIds.delete(participant.id);
+    publishStageProgress('admitted');
     setStatus(seat.error, 'error');
     return;
   }
@@ -274,6 +277,7 @@ async function admitParticipant(idHint) {
   );
   if (!fig) {
     admittedIds.delete(participant.id);
+    publishStageProgress('admitted');
     setStatus(
       seat.slot == null
         ? 'Class photo full — cannot add more'

@@ -275,6 +275,69 @@ body.signal-mode #share {
   overflow-wrap: anywhere;
 }
 
+#signal-pending {
+  margin: 0 0 12px;
+}
+
+#signal-pending h2 {
+  margin-top: 0;
+}
+
+#signal-pending-empty {
+  margin: 0;
+}
+
+#signal-pending-legend {
+  display: flex;
+  gap: 12px;
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+}
+
+#signal-pending-legend span::before {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 6px;
+  border-radius: 2px;
+  content: "";
+  background: #e1b16e;
+}
+
+#signal-pending-legend span[data-scanned="true"]::before {
+  background: #1f8f4a;
+}
+
+#signal-pending-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.signal-pending-row {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+  min-height: 32px;
+}
+
+#signal-root #signal-pending-list button {
+  min-height: 32px;
+  padding: 4px 2px;
+  font-family: ui-monospace, monospace;
+  font-size: 0.85rem;
+  background: #e1b16e;
+  color: #1c1915;
+}
+
+#signal-root #signal-pending-list button[data-scanned="true"] {
+  background: #1f8f4a;
+  color: #f5e9cd;
+}
+
 #signal-run-form {
   display: flex;
   flex-wrap: wrap;
@@ -405,6 +468,7 @@ body.signal-mode #share {
   flex-wrap: wrap;
   gap: 8px;
   align-items: end;
+  margin: 0 0 12px;
 }
 
 #signal-admit label,

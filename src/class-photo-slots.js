@@ -1,5 +1,35 @@
 export const PHOTO_WIDTH = 1408;
 export const PHOTO_HEIGHT = 768;
+export const CLASS_PHOTO_COLS = 10;
+export const CLASS_PHOTO_ROWS = 3;
+
+/** Registration seat within a row, left to right across the class photo. */
+export function classPhotoColumn(seat) {
+  const offset = Math.floor(seat / 2);
+  return seat % 2 === 0
+    ? CLASS_PHOTO_COLS / 2 - 1 - offset
+    : CLASS_PHOTO_COLS / 2 + offset;
+}
+
+/**
+ * Registration order placed on the class photo. The first returned row is the back row,
+ * so the list reads like the photo. Missing seats are null.
+ */
+export function classPhotoChipRows(ids) {
+  const rows = Array.from({ length: CLASS_PHOTO_ROWS }, () => Array(CLASS_PHOTO_COLS).fill(null));
+  ids.forEach((id, index) => {
+    if (index >= CLASS_PHOTO_ROWS * CLASS_PHOTO_COLS) return;
+    const row = Math.floor(index / CLASS_PHOTO_COLS);
+    rows[row][classPhotoColumn(index % CLASS_PHOTO_COLS)] = id;
+  });
+  return rows.reverse();
+}
+
+/** Minute and second from a YYMMDDHHmmss registration id. */
+export function registrationMinuteSecond(id) {
+  const match = /^\d{8}(\d{2})(\d{2})/.exec(String(id));
+  return match ? `${match[1]}:${match[2]}` : String(id);
+}
 
 // Head positions on the class photo, front row first. Each row is filled from the center outward,
 // matching registration order. The wide gap between the two center heads is the teacher's place.

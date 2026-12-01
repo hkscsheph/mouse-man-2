@@ -36,6 +36,7 @@ export function createSignalId(cryptoApi = globalThis.crypto) {
  *   move?: number[],
  *   in?: number,
  *   remaining?: number,
+ *   scanned?: string[],
  *   event?: string,
  *   signalId?: string,
  * }} StageWsMessage
@@ -52,7 +53,11 @@ export function isStageSignal(message) {
     || message.type === 'fps' || message.type === 'backgroundEffects' || message.type === 'stageBackground') return true;
   if (message.type === 'stageProgressRequest') return true;
   if (message.type === 'stageProgress') {
-    return Number.isInteger(message.in) && message.in >= 0
+    const scannedIds = message.scanned;
+    const scannedOk = scannedIds === undefined
+      || (Array.isArray(scannedIds) && scannedIds.every((id) => typeof id === 'string'));
+    return scannedOk
+      && Number.isInteger(message.in) && message.in >= 0
       && Number.isInteger(message.remaining) && message.remaining >= 0
       && ['sync', 'admitted', 'eaten', 'reset'].includes(message.event);
   }
