@@ -17,6 +17,10 @@ const WS_PORT = Number(process.env.STAGE_OSC_WS_PORT || SIGNAL_OSC_WS_PORT);
 const OSC_OUT_HOST = process.env.STAGE_OSC_OUT_HOST || '127.0.0.1';
 const OSC_OUT_PORT = Number(process.env.STAGE_OSC_OUT_PORT || 9040);
 
+function log(...args) {
+  console.log(new Date().toISOString(), ...args);
+}
+
 if (![OSC_PORT, WS_PORT, OSC_OUT_PORT].every((port) => Number.isInteger(port) && port > 0 && port <= 65535)
   || !OSC_OUT_HOST.trim()) {
   console.error('STAGE_OSC_PORT, STAGE_OSC_WS_PORT, and STAGE_OSC_OUT_PORT must be valid ports; STAGE_OSC_OUT_HOST must not be empty');
@@ -67,7 +71,7 @@ function broadcast(message) {
 }
 
 wss.on('connection', (socket) => {
-  console.log('stage/signal page connected');
+  log('stage/signal page connected');
   socket.send(JSON.stringify({ type: 'hello', message: 'stage relay ready' }));
   socket.send(JSON.stringify(stationStatus()));
   let registeredStation = null;
@@ -97,7 +101,7 @@ wss.on('connection', (socket) => {
       sendOsc(oscMessage.address, oscMessage.args);
     }
     broadcast(message);
-    console.log('Stage signal', message);
+    log('Stage signal', message);
   });
   socket.on('close', () => {
     if (!registeredStation) return;
@@ -118,13 +122,13 @@ function startUdp() {
   udpStarted = true;
   udp.bind(OSC_PORT, '0.0.0.0', () => {
     const lans = lanAddresses();
-    console.log(`OSC listening on udp://0.0.0.0:${OSC_PORT}`);
-    console.log(`WebSocket signals are sent as OSC to udp://${OSC_OUT_HOST}:${OSC_OUT_PORT}`);
-    console.log(`Stage/signal pages connect to ws://localhost:${WS_PORT}`);
-    if (lans.length) console.log(`Other devices can send OSC to ${lans.join(', ')} port ${OSC_PORT}`);
-    if (lans.length) console.log(`Other devices can connect to ws://${lans.join(`:${WS_PORT}, ws://`)}:${WS_PORT}`);
-    console.log('Open ?mode=signal. A press sends a value above 0.');
-    console.log('Press Enter to broadcast {"type":"catEat"}; type id=abc123 then Enter for targeted eat; q to quit');
+    log(`OSC listening on udp://0.0.0.0:${OSC_PORT}`);
+    log(`WebSocket signals are sent as OSC to udp://${OSC_OUT_HOST}:${OSC_OUT_PORT}`);
+    log(`Stage/signal pages connect to ws://localhost:${WS_PORT}`);
+    if (lans.length) log(`Other devices can send OSC to ${lans.join(', ')} port ${OSC_PORT}`);
+    if (lans.length) log(`Other devices can connect to ws://${lans.join(`:${WS_PORT}, ws://`)}:${WS_PORT}`);
+    log('Open ?mode=signal. A press sends a value above 0.');
+    log('Press Enter to broadcast {"type":"catEat"}; type id=abc123 then Enter for targeted eat; q to quit');
   });
 }
 
@@ -143,7 +147,7 @@ udp.on('message', (packet, remote) => {
     return;
   }
   for (const message of messages) {
-    console.log(`OSC ${remote.address}:${remote.port}`, message.address, message.args);
+    log(`OSC ${remote.address}:${remote.port}`, message.address, message.args);
     broadcast({ address: message.address, args: message.args, signalId: randomUUID() });
   }
 });
@@ -172,5 +176,5 @@ process.stdin.on('data', (chunk) => {
     broadcast({ type: 'catEat', id: idMatch[1] });
     return;
   }
-  console.log('Unknown command. Enter = eat next, id=<id> = eat id, q = quit');
+  log('Unknown command. Enter = eat next, id=<id> = eat id, q = quit');
 });
