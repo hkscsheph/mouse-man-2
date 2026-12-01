@@ -1,4 +1,4 @@
-import { createPixelChase } from './pixel-chase.js';
+import { createPixelChase, welcomeEntranceX, welcomeTextX } from './pixel-chase.js';
 import { createStagePhoto, DEFAULT_STAGE_UNIFORM_ENABLED } from './stage/stage-photo.js';
 import { createFrameRateLimiter } from './stage/frame-rate.js';
 import { createScratchSound } from './stage/stage-sound.js';
@@ -146,6 +146,49 @@ const photo = createStagePhoto(photoCanvas, {
   showBackdrop: false,
   getFps: () => stageFps,
 });
+const welcomeEl = document.createElement('div');
+welcomeEl.id = 'stage-welcome';
+welcomeEl.hidden = true;
+welcomeEl.setAttribute('aria-hidden', 'true');
+welcomeEl.innerHTML = '<p>【歡迎來到創作週！】</p><p>【Welcome to the Project Week】</p>';
+document.body.appendChild(welcomeEl);
+
+function placeWelcome(state) {
+  if (!state) {
+    welcomeEl.hidden = true;
+    return;
+  }
+  welcomeEl.hidden = false;
+  let fontSize = Math.round(window.innerHeight * 0.2);
+  welcomeEl.style.fontSize = `${fontSize}px`;
+  while (fontSize > 36 && welcomeEl.offsetWidth > window.innerWidth * 0.96) {
+    fontSize -= 2;
+    welcomeEl.style.fontSize = `${fontSize}px`;
+  }
+  const lineHeight = welcomeEl.firstElementChild.getBoundingClientRect().height;
+  const view = pixelCanvas.getBoundingClientRect();
+  welcomeEl.style.top = `${Math.max(0, view.bottom - lineHeight * 1.22)}px`;
+  const blockWidth = welcomeEl.offsetWidth;
+  const restX = view.left + Math.max(0, (view.width - blockWidth) / 2);
+  const scale = view.width / Math.max(1, pixelCanvas.width);
+  let offX = view.right;
+  if (state.phase === 'in') {
+    const startX = state.origin ?? pixelCanvas.width;
+    const homeX = state.home ?? 0;
+    const span = startX - homeX;
+    const edgeProgress = span > 1 ? (startX - pixelCanvas.width) / span : 0;
+    const restCanvas = (restX - view.left) / scale;
+    const offCanvas = edgeProgress > 0 && edgeProgress < 0.95
+      ? (pixelCanvas.width - restCanvas * edgeProgress) / (1 - edgeProgress)
+      : startX;
+    offX = view.left + offCanvas * scale;
+  }
+  const x = state.phase === 'in'
+    ? welcomeEntranceX(state.progress, restX, offX)
+    : welcomeTextX(state.phase, state.t, restX, offX);
+  welcomeEl.style.transform = `translate3d(${x}px, 0, 0)`;
+}
+
 const pixel = createPixelChase(pixelCanvas, {
   initialCount: 0,
   initialSpriteScale: initialPixelSpriteScale,
@@ -157,6 +200,7 @@ const pixel = createPixelChase(pixelCanvas, {
   catSpeedVariation: 0.3,
   getFps: () => stageFps,
   onFps: updateFpsReadout,
+  onWelcome: placeWelcome,
   getSize: () => ({
     width: pixelCanvas.clientWidth || window.innerWidth,
     height: pixelCanvas.clientHeight || Math.floor(window.innerHeight * 0.52),

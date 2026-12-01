@@ -634,6 +634,34 @@ body.stage-mode #stage-photo {
   min-height: 0;
 }
 
+#stage-welcome {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 6;
+  margin: 0;
+  pointer-events: none;
+  font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+  font-weight: 700;
+  line-height: 1.05;
+  color: #fff8e8;
+  white-space: nowrap;
+  text-shadow:
+    0.045em 0 0 #1a120c,
+    -0.045em 0 0 #1a120c,
+    0 0.045em 0 #1a120c,
+    0 -0.045em 0 #1a120c;
+}
+
+#stage-welcome[hidden] {
+  display: none;
+}
+
+#stage-welcome p {
+  margin: 0;
+  text-align: center;
+}
+
 .stage-cat-zoom {
   position: fixed;
   inset: 0;
