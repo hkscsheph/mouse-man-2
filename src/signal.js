@@ -22,7 +22,7 @@ root.innerHTML = `
   <form id="signal-run-form">
     <label for="signal-duration">Expected duration</label>
     <div class="signal-duration-control">
-      <input id="signal-duration" type="number" min="1" step="any" value="13" inputmode="decimal">
+      <input id="signal-duration" type="number" min="1" step="any" value="18" inputmode="decimal">
       <span aria-hidden="true">min</span>
     </div>
     <button type="submit">START! ▶️ (Enter)</button>
@@ -239,7 +239,7 @@ function updateRunMetrics(now = Date.now()) {
 runForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const rawMinutes = durationInput.value.trim();
-  const minutes = Number(rawMinutes || durationInput.placeholder || 13);
+  const minutes = Number(rawMinutes || durationInput.placeholder || 18);
   if (!Number.isFinite(minutes) || minutes <= 0) {
     durationInput.setCustomValidity('Enter a duration greater than zero minutes.');
     durationInput.reportValidity();
