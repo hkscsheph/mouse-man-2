@@ -143,6 +143,7 @@ let nextEatAt = 0;
 let waitingForEat = false;
 let runFinished = false;
 let transferListFailed = false;
+let showTimerStarting = false;
 
 function formatClock(totalSeconds) {
   const seconds = Math.max(0, Math.floor(totalSeconds));
@@ -236,8 +237,8 @@ function updateRunMetrics(now = Date.now()) {
   }
 }
 
-runForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
+async function startShowTimer() {
+  if (showTimerStarting) return;
   const rawMinutes = durationInput.value.trim();
   const minutes = Number(rawMinutes || durationInput.placeholder || 18);
   if (!Number.isFinite(minutes) || minutes <= 0) {
@@ -248,6 +249,7 @@ runForm.addEventListener('submit', async (event) => {
   durationInput.setCustomValidity('');
   const startedAt = Date.now();
   const startButton = runForm.querySelector('button[type="submit"]');
+  showTimerStarting = true;
   startButton.disabled = true;
   try {
     await refreshRegisteredCount();
@@ -264,8 +266,14 @@ runForm.addEventListener('submit', async (event) => {
     updateRunMetrics();
     setStatus(`Show timer started for ${minutes} minutes.`);
   } finally {
+    showTimerStarting = false;
     startButton.disabled = false;
   }
+}
+
+runForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  void startShowTimer();
 });
 
 void refreshRegisteredCount();
@@ -526,6 +534,7 @@ function startScan() {
         console.log(line);
         setStatus(line);
         signals.send({ type: 'admit', raw });
+        if (!runStartedAt) void startShowTimer();
       }
     } catch (error) {
       console.warn('QR detect failed', error);
