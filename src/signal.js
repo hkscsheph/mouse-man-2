@@ -144,7 +144,7 @@ let waitingForEat = false;
 let runFinished = false;
 let transferListFailed = false;
 let showTimerStarting = false;
-let firstQrDemoSent = false;
+let firstDemoCueSent = false;
 
 function formatClock(totalSeconds) {
   const seconds = Math.max(0, Math.floor(totalSeconds));
@@ -277,6 +277,12 @@ function startShowTimerOnce() {
   void startShowTimer();
 }
 
+function emitFirstDemoCue() {
+  if (firstDemoCueSent) return;
+  firstDemoCueSent = true;
+  signals.send({ type: 'demoCue' });
+}
+
 runForm.addEventListener('submit', (event) => {
   event.preventDefault();
   void startShowTimer();
@@ -332,6 +338,7 @@ const signals = connectStageSignals({
         message.remaining > 0 || (Array.isArray(message.scanned) && message.scanned.length > 0)
       )) {
         startShowTimerOnce();
+        emitFirstDemoCue();
       } else if (message.event === 'reset') {
         waitingForEat = false;
       } else if (waitingForEat && stageInCount < previousInCount) {
@@ -356,7 +363,12 @@ signals.send({ type: 'stageProgressRequest' });
 function send(payload, label) {
   signals.send(payload);
   setStatus(`Sent: ${label}`);
-  if (payload?.type === 'admit') startShowTimerOnce();
+  if (payload?.type === 'admit') {
+    const raw = typeof payload.raw === 'string' ? payload.raw.trim() : '';
+    if (raw) emitFirstDemoCue();
+    else firstDemoCueSent = true;
+    startShowTimerOnce();
+  }
 }
 
 function applyAction(action, signalId) {
@@ -545,10 +557,7 @@ function startScan() {
         console.log(line);
         setStatus(line);
         signals.send({ type: 'admit', raw });
-        if (!firstQrDemoSent) {
-          firstQrDemoSent = true;
-          signals.send({ type: 'demoCue' });
-        }
+        emitFirstDemoCue();
         startShowTimerOnce();
       }
     } catch (error) {
