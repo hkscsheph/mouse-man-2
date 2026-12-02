@@ -113,6 +113,7 @@ const urlParams = new URLSearchParams(location.search);
 const mode = !urlParams.has('m') && urlParams.get('mode') === 'random' ? 'random' : 'default';
 const registrationMode = !urlParams.has('m') && urlParams.get('mode') === 'reg';
 const registrationShowMode = registrationMode && urlParams.has('show');
+const registrationInfoVisible = (urlParams.get('info') || 'off').toLowerCase() === 'on';
 const registrationPhoto = registrationMode ? createRegistrationPhoto(registrationPhotoCanvas, {
   onChange: () => {
     updateRegistrationControls(latestFace);
@@ -120,6 +121,8 @@ const registrationPhoto = registrationMode ? createRegistrationPhoto(registratio
   },
 }) : null;
 document.body.classList.toggle('registration-mode', registrationMode);
+registrationHudVisible = !registrationMode || registrationInfoVisible;
+document.body.classList.toggle('registration-hud-hidden', registrationMode && !registrationHudVisible);
 registrationRoot.hidden = !registrationMode;
 let showcaseMode = Boolean(urlParams.get('m'));
 
