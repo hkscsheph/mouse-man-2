@@ -26,6 +26,7 @@ root.innerHTML = `
       <span aria-hidden="true">min</span>
     </div>
     <button type="submit">START! ▶️ (Enter)</button>
+    <button type="button" id="signal-reset">RESET</button>
   </form>
   <section id="signal-run-metrics" aria-label="Show progress">
     <p>Reg: <output id="signal-reg-count">Loading…</output></p>
@@ -144,6 +145,7 @@ let waitingForEat = false;
 let runFinished = false;
 let transferListFailed = false;
 let showTimerStarting = false;
+let timerPaused = false;
 let firstDemoCueSent = false;
 
 function formatClock(totalSeconds) {
@@ -205,6 +207,11 @@ async function refreshRegisteredCount() {
 
 function updateRunMetrics(now = Date.now()) {
   inCountEl.textContent = String(stageInCount);
+  if (timerPaused) {
+    timeEl.textContent = '00:00';
+    eatCountdownEl.textContent = 'Paused';
+    return;
+  }
   if (!runStartedAt) {
     timeEl.textContent = 'Not started';
     eatCountdownEl.textContent = 'Not started';
@@ -258,6 +265,7 @@ async function startShowTimer() {
       return;
     }
     runStartedAt = Date.now();
+    timerPaused = false;
     runDurationMs = minutes * 60 * 1000;
     eatIntervalMs = registeredCount ? runDurationMs / registeredCount : 0;
     nextEatAt = runStartedAt + eatIntervalMs;
@@ -276,15 +284,21 @@ function startShowTimerOnce() {
   void startShowTimer();
 }
 
-function restartShowTimer() {
-  firstDemoCueSent = false;
-  const startedAt = Date.now();
-  runStartedAt = startedAt;
-  waitingForEat = false;
+function pauseShowTimer() {
+  timerPaused = true;
+  runStartedAt = 0;
   runFinished = false;
-  nextEatAt = startedAt + eatIntervalMs;
-  updateRunMetrics(startedAt);
-  void startShowTimer();
+  waitingForEat = false;
+  firstDemoCueSent = false;
+  scannedIds.clear();
+  renderPendingMice();
+  updateRunMetrics();
+  setStatus('Timer paused at 00:00. Scans cleared.');
+}
+
+function resetShow() {
+  signals.send({ type: 'clearScans' });
+  pauseShowTimer();
 }
 
 function emitFirstDemoCue() {
@@ -297,6 +311,7 @@ runForm.addEventListener('submit', (event) => {
   event.preventDefault();
   void startShowTimer();
 });
+root.querySelector('#signal-reset').addEventListener('click', resetShow);
 
 void refreshRegisteredCount();
 const registeredCountTimer = window.setInterval(() => void refreshRegisteredCount(), 3000);
@@ -356,7 +371,7 @@ const signals = connectStageSignals({
       }
       updateRunMetrics();
     }
-    if (message.type === 'restartAll') restartShowTimer();
+    if (message.type === 'restartAll' || message.type === 'clearScans') pauseShowTimer();
     if (message.type === 'prop' && message.kind === 'box') lightBox();
     if (message.type === 'prop' && (message.kind === 'figure' || message.kind === 'pose')) lightPose();
   },
@@ -380,7 +395,7 @@ function send(payload, label) {
     else firstDemoCueSent = true;
     startShowTimerOnce();
   }
-  if (payload?.type === 'restartAll') restartShowTimer();
+  if (payload?.type === 'restartAll') pauseShowTimer();
 }
 
 function applyAction(action, signalId) {

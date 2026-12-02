@@ -421,6 +421,8 @@ function restartStage() {
   photo.clearRoster();
   admittedIds.clear();
   activeScannedIds.clear();
+  catScratchOverlay?.remove();
+  catScratchOverlay = null;
   updateCount();
   publishStageProgress('reset');
   setStatus('Stage restarted. Waiting for a signal.');
@@ -438,6 +440,10 @@ function handleStageMessage(message) {
   }
   logStageControl(message);
   if (message?.type === 'restartAll') {
+    restartStage();
+    return;
+  }
+  if (message?.type === 'clearScans') {
     restartStage();
     return;
   }
