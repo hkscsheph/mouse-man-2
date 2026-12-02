@@ -271,6 +271,11 @@ async function startShowTimer() {
   }
 }
 
+function startShowTimerOnce() {
+  if (runStartedAt || showTimerStarting) return;
+  void startShowTimer();
+}
+
 runForm.addEventListener('submit', (event) => {
   event.preventDefault();
   void startShowTimer();
@@ -322,6 +327,10 @@ const signals = connectStageSignals({
           runFinished = true;
           applyAction(signalControl('scratch'));
         }
+      } else if (message.event === 'admitted' && (
+        message.remaining > 0 || (Array.isArray(message.scanned) && message.scanned.length > 0)
+      )) {
+        startShowTimerOnce();
       } else if (message.event === 'reset') {
         waitingForEat = false;
       } else if (waitingForEat && stageInCount < previousInCount) {
@@ -346,6 +355,7 @@ signals.send({ type: 'stageProgressRequest' });
 function send(payload, label) {
   signals.send(payload);
   setStatus(`Sent: ${label}`);
+  if (payload?.type === 'admit') startShowTimerOnce();
 }
 
 function applyAction(action, signalId) {
@@ -534,7 +544,7 @@ function startScan() {
         console.log(line);
         setStatus(line);
         signals.send({ type: 'admit', raw });
-        if (!runStartedAt) void startShowTimer();
+        startShowTimerOnce();
       }
     } catch (error) {
       console.warn('QR detect failed', error);
