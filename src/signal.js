@@ -146,6 +146,7 @@ let runFinished = false;
 let transferListFailed = false;
 let showTimerStarting = false;
 let timerPaused = false;
+let timerGeneration = 0;
 let firstDemoCueSent = false;
 
 function formatClock(totalSeconds) {
@@ -236,7 +237,7 @@ function updateRunMetrics(now = Date.now()) {
   if (!runFinished && !waitingForEat && eatIntervalMs && now >= nextEatAt) {
     if (stageInCount > 0) {
       waitingForEat = true;
-      nextEatAt += eatIntervalMs;
+      nextEatAt = now + eatIntervalMs;
       applyAction(signalControl('eat'));
     } else {
       const missedIntervals = Math.floor((now - nextEatAt) / eatIntervalMs) + 1;
@@ -256,10 +257,12 @@ async function startShowTimer() {
   }
   durationInput.setCustomValidity('');
   const startButton = runForm.querySelector('button[type="submit"]');
+  const generation = timerGeneration;
   showTimerStarting = true;
   startButton.disabled = true;
   try {
     await refreshRegisteredCount();
+    if (generation !== timerGeneration) return;
     if (transferListFailed) {
       setStatus('Cannot start the timer because the transfer folder is unavailable.');
       return;
@@ -274,8 +277,10 @@ async function startShowTimer() {
     updateRunMetrics();
     setStatus(`Show timer started for ${minutes} minutes.`);
   } finally {
-    showTimerStarting = false;
-    startButton.disabled = false;
+    if (generation === timerGeneration) {
+      showTimerStarting = false;
+      startButton.disabled = false;
+    }
   }
 }
 
@@ -285,14 +290,22 @@ function startShowTimerOnce() {
 }
 
 function pauseShowTimer() {
+  timerGeneration += 1;
   timerPaused = true;
+  showTimerStarting = false;
   runStartedAt = 0;
+  runDurationMs = 0;
+  eatIntervalMs = 0;
+  nextEatAt = 0;
   runFinished = false;
   waitingForEat = false;
+  stageInCount = 0;
   firstDemoCueSent = false;
   scannedIds.clear();
   renderPendingMice();
   updateRunMetrics();
+  const startButton = runForm.querySelector('button[type="submit"]');
+  if (startButton) startButton.disabled = false;
   setStatus('Timer paused at 00:00. Scans cleared.');
 }
 
@@ -351,6 +364,7 @@ const signals = connectStageSignals({
       stageInCount = message.in;
       if (message.event === 'eaten') {
         waitingForEat = false;
+        if (eatIntervalMs) nextEatAt = Math.max(nextEatAt, Date.now() + eatIntervalMs);
         if (
           runStartedAt &&
           !runFinished &&
