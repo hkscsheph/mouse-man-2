@@ -938,20 +938,21 @@ body.stage-mode #stage-scan {
   bottom: auto;
 }
 
-body.registration-mode {
+html.registration-mode body,
+:is(html, body).registration-mode {
   overflow: hidden;
   background: #261b17;
 }
 
-body.registration-mode #view,
-body.registration-mode #gate,
-body.registration-mode #tune-toggle,
-body.registration-mode #tune,
-body.registration-mode #share {
+:is(html, body).registration-mode #view,
+:is(html, body).registration-mode #gate,
+:is(html, body).registration-mode #tune-toggle,
+:is(html, body).registration-mode #tune,
+:is(html, body).registration-mode #share {
   display: none;
 }
 
-body.registration-mode #cam {
+:is(html, body).registration-mode #cam {
   position: fixed;
   top: 16px;
   right: 16px;
@@ -968,8 +969,8 @@ body.registration-mode #cam {
   transform: scaleX(-1);
 }
 
-body.registration-mode.registration-hud-hidden #registration-panel,
-body.registration-mode.registration-hud-hidden #cam {
+:is(html, body).registration-mode.registration-hud-hidden #registration-panel,
+:is(html, body).registration-mode.registration-hud-hidden #cam {
   display: none;
 }
 
@@ -1288,22 +1289,23 @@ body.registration-show-mode #registration-photo {
 }
 
 @media print {
-  body.registration-mode {
+  html.registration-mode body,
+  :is(html, body).registration-mode {
     overflow: visible;
     background: #fff;
   }
 
-  body.registration-mode #registration-photo,
-  body.registration-mode #cam,
-  body.registration-mode #registration-status,
-  body.registration-mode #registration-group-hint,
-  body.registration-mode .registration-actions,
-  body.registration-mode #registration-count {
+  :is(html, body).registration-mode #registration-photo,
+  :is(html, body).registration-mode #cam,
+  :is(html, body).registration-mode #registration-status,
+  :is(html, body).registration-mode #registration-group-hint,
+  :is(html, body).registration-mode .registration-actions,
+  :is(html, body).registration-mode #registration-count {
     display: none;
   }
 
-  body.registration-mode #registration,
-  body.registration-mode #registration-panel {
+  :is(html, body).registration-mode #registration,
+  :is(html, body).registration-mode #registration-panel {
     position: static;
     display: block;
     width: auto;
@@ -1316,11 +1318,11 @@ body.registration-show-mode #registration-photo {
     box-shadow: none;
   }
 
-  body.registration-mode.registration-hud-hidden #registration-panel {
+  :is(html, body).registration-mode.registration-hud-hidden #registration-panel {
     display: block;
   }
 
-  body.registration-mode #registration-cards {
+  :is(html, body).registration-mode #registration-cards {
     grid-template-columns: repeat(3, 1fr);
   }
 

@@ -120,9 +120,12 @@ const registrationPhoto = registrationMode ? createRegistrationPhoto(registratio
     window.dispatchEvent(new Event('registration-photo-updated'));
   },
 }) : null;
+document.documentElement.classList.toggle('registration-mode', registrationMode);
 document.body.classList.toggle('registration-mode', registrationMode);
 registrationHudVisible = !registrationMode || registrationInfoVisible;
-document.body.classList.toggle('registration-hud-hidden', registrationMode && !registrationHudVisible);
+const registrationHudHidden = registrationMode && !registrationHudVisible;
+document.documentElement.classList.toggle('registration-hud-hidden', registrationHudHidden);
+document.body.classList.toggle('registration-hud-hidden', registrationHudHidden);
 registrationRoot.hidden = !registrationMode;
 let showcaseMode = Boolean(urlParams.get('m'));
 
@@ -975,6 +978,7 @@ async function syncRegistrationBackground() {
     setRegistrationBackground(state.registrationBackground);
   } catch (error) {
     console.error('registration background sync failed', error);
+    if (!registrationPhoto.background) setRegistrationBackground('canteen');
     registrationMessage = `Could not load shared registration settings: ${error.message}`;
     updateRegistrationControls(latestFace);
   }
@@ -1138,6 +1142,7 @@ window.addEventListener('keydown', (event) => {
   }
   if (registrationMode && (event.key === 't' || event.key === 'T')) {
     registrationHudVisible = !registrationHudVisible;
+    document.documentElement.classList.toggle('registration-hud-hidden', !registrationHudVisible);
     document.body.classList.toggle('registration-hud-hidden', !registrationHudVisible);
     return;
   }

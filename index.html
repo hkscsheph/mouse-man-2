@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Mouse Crowd</title>
+    <script>
+      (function () {
+        var params = new URLSearchParams(location.search);
+        if (params.has('m') || params.get('mode') !== 'reg') return;
+        document.documentElement.classList.add('registration-mode');
+        if ((params.get('info') || 'off').toLowerCase() !== 'on') {
+          document.documentElement.classList.add('registration-hud-hidden');
+        }
+      })();
+    </script>
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>

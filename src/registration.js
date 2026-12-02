@@ -250,7 +250,7 @@ export function createRegistrationPhoto(canvas, { onChange } = {}) {
     entrance: { photo: new Image(), template: new Image(), error: '' },
     roof: { photo: new Image(), template: new Image(), error: '' },
   };
-  let background = 'canteen';
+  let background = null;
   const loadedAssets = new Set();
   const participants = [];
   let skinRef = null;
@@ -274,6 +274,7 @@ export function createRegistrationPhoto(canvas, { onChange } = {}) {
   }
 
   function draw() {
+    if (!background) return;
     const { photo, template } = backgrounds[background];
     const rect = canvas.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
@@ -410,6 +411,7 @@ export function createRegistrationPhoto(canvas, { onChange } = {}) {
       return Boolean(canvas.dataset.error);
     },
     get ready() {
+      if (!background) return false;
       const { photo, template } = backgrounds[background];
       return loadedAssets.has(photo) && loadedAssets.has(template);
     },
