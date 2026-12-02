@@ -129,6 +129,7 @@ test('maps stage WebSocket signals to the documented OSC routes', () => {
   const cases = [
     [{ type: 'admit', raw: 'mouse-42' }, { address: '/signal/admit', args: ['mouse-42'] }],
     [{ type: 'admit' }, { address: '/signal/demo', args: [1] }],
+    [{ type: 'demoCue' }, { address: '/signal/demo', args: [1] }],
     [{ type: 'catEat', id: 'mouse-42' }, { address: '/signal/eat', args: ['mouse-42'] }],
     [{ type: 'catSweep' }, { address: '/signal/sweep', args: [1] }],
     [{ type: 'scratch' }, { address: '/signal/scratch', args: [1] }],

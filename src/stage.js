@@ -448,6 +448,7 @@ function handleStageMessage(message) {
     void pumpEats();
     return;
   }
+  if (message?.type === 'demoCue') return;
   if (message?.type === 'admit') {
     const raw = typeof message.raw === 'string' ? message.raw.trim() : '';
     void admitParticipant(raw || null);

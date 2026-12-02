@@ -144,6 +144,7 @@ let waitingForEat = false;
 let runFinished = false;
 let transferListFailed = false;
 let showTimerStarting = false;
+let firstQrDemoSent = false;
 
 function formatClock(totalSeconds) {
   const seconds = Math.max(0, Math.floor(totalSeconds));
@@ -544,6 +545,10 @@ function startScan() {
         console.log(line);
         setStatus(line);
         signals.send({ type: 'admit', raw });
+        if (!firstQrDemoSent) {
+          firstQrDemoSent = true;
+          signals.send({ type: 'demoCue' });
+        }
         startShowTimerOnce();
       }
     } catch (error) {

@@ -85,6 +85,8 @@ export function stageSignalToOsc(message) {
       return typeof message.raw === 'string' && message.raw.trim()
         ? { address: '/signal/admit', args: [message.raw] }
         : { address: '/signal/demo', args: [1] };
+    case 'demoCue':
+      return { address: '/signal/demo', args: [1] };
     case 'catEat':
       return { address: '/signal/eat', args: [typeof message.id === 'string' ? message.id : 1] };
     case 'catSweep':

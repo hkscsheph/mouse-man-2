@@ -27,7 +27,7 @@ export function createSignalId(cryptoApi = globalThis.crypto) {
 
 /**
  * @typedef {{
- *   type: 'catEat' | 'catSweep' | 'restartAll' | 'admit' | 'scratch' | 'prop' | 'station' | 'uniform' | 'spriteScale' | 'camera' | 'hud' | 'fps' | 'backgroundEffects' | 'stageBackground' | 'stageProgress' | 'stageProgressRequest',
+ *   type: 'catEat' | 'catSweep' | 'restartAll' | 'admit' | 'demoCue' | 'scratch' | 'prop' | 'station' | 'uniform' | 'spriteScale' | 'camera' | 'hud' | 'fps' | 'backgroundEffects' | 'stageBackground' | 'stageProgress' | 'stageProgressRequest',
  *   id?: string,
  *   raw?: string,
  *   kind?: string,
@@ -49,7 +49,7 @@ export function isStageSignal(message) {
       && (message.connected === undefined || typeof message.connected === 'boolean');
   }
   if (message.type === 'catEat' || message.type === 'catSweep' || message.type === 'restartAll') return true;
-  if (message.type === 'admit' || message.type === 'scratch' || message.type === 'uniform' || message.type === 'hud'
+  if (message.type === 'admit' || message.type === 'demoCue' || message.type === 'scratch' || message.type === 'uniform' || message.type === 'hud'
     || message.type === 'fps' || message.type === 'backgroundEffects' || message.type === 'stageBackground') return true;
   if (message.type === 'stageProgressRequest') return true;
   if (message.type === 'stageProgress') {
