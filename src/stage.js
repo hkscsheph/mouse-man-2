@@ -16,7 +16,6 @@ import {
 } from './stage/stage-face.js';
 import { listTransferRecords } from './transfer-folder.js';
 import { saveScreenCapture } from './screencap.js';
-import { decompressFrames, parseGIF } from 'gifuct-js';
 
 document.title = 'Main Stage — Mouse Exhibition';
 document.body.classList.add('stage-mode');
@@ -592,43 +591,21 @@ function prepareScratchFrame(source, durationMs) {
   };
 }
 
-function decodeScratchGif(buffer) {
-  const gif = parseGIF(buffer);
-  const decoded = decompressFrames(gif, true);
-  const screen = document.createElement('canvas');
-  screen.width = gif.lsd.width;
-  screen.height = gif.lsd.height;
-  const screenContext = screen.getContext('2d');
-  const patch = document.createElement('canvas');
-  const patchContext = patch.getContext('2d');
-  const frames = [];
-  let previous = null;
-  for (const frame of decoded) {
-    if (previous?.disposalType === 2) {
-      screenContext.clearRect(previous.dims.left, previous.dims.top, previous.dims.width, previous.dims.height);
-    }
-    patch.width = frame.dims.width;
-    patch.height = frame.dims.height;
-    const image = patchContext.createImageData(frame.dims.width, frame.dims.height);
-    image.data.set(frame.patch);
-    patchContext.putImageData(image, 0, 0);
-    screenContext.drawImage(patch, frame.dims.left, frame.dims.top);
-    const snapshot = document.createElement('canvas');
-    snapshot.width = screen.width;
-    snapshot.height = screen.height;
-    snapshot.getContext('2d').drawImage(screen, 0, 0);
-    frames.push(prepareScratchFrame(snapshot, (frame.delay || 10) * 10));
-    previous = frame;
-  }
-  return frames;
-}
-
 async function loadCatScratchFrames() {
   if (catScratchFrames) return catScratchFrames;
   const response = await fetch(new URL('./cat_scratch.gif', import.meta.url));
-  if (!response.ok) throw new Error(`scratch animation ${response.status}`);
-  catScratchFrames = decodeScratchGif(await response.arrayBuffer());
-  return catScratchFrames;
+  const decoder = new ImageDecoder({ data: await response.arrayBuffer(), type: 'image/gif' });
+  await decoder.tracks.ready;
+  const count = decoder.tracks.selectedTrack.frameCount;
+  const frames = [];
+  for (let index = 0; index < count; index += 1) {
+    const { image } = await decoder.decode({ frameIndex: index });
+    frames.push(prepareScratchFrame(image, (image.duration || 100000) / 1000));
+    image.close();
+  }
+  decoder.close();
+  catScratchFrames = frames;
+  return frames;
 }
 
 function placeCatSprite(element, x, y, w, h) {
