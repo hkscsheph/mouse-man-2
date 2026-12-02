@@ -50,6 +50,22 @@ const STEP_DEPTH = 0.62;
 const STEP_DROP = 0.16;
 // The scaled foot sole sits just below the mouse origin.
 const FOOT_SOLE = 0.021;
+// Face photos are unlit and then crushed by filmic tone mapping, so they read darker than the body.
+const FACE_PART_BRIGHTNESS = 1.45;
+
+function brightenFacialMaterial(material) {
+  if (!material?.color) return;
+  material.toneMapped = false;
+  material.color.multiplyScalar(FACE_PART_BRIGHTNESS);
+}
+
+function brightenFacialParts(root) {
+  root.traverse((child) => {
+    if (!child.userData?.isFace) return;
+    const materials = Array.isArray(child.material) ? child.material : [child.material];
+    for (const material of materials) brightenFacialMaterial(material);
+  });
+}
 
 function slotPose(index, rowRise, teacherGap = false) {
   const seat = index % COLS;
@@ -141,6 +157,7 @@ function createTeacher(onTextureLoad) {
       alphaTest: 0.02,
       depthWrite: false,
     });
+    brightenFacialMaterial(material);
     materials.push(material);
     return material;
   }
@@ -703,6 +720,7 @@ export function createStagePhoto(canvas, {
       badgeTexture.addEventListener('load', frame);
     }
     setMouseUniform(mesh, uniformEnabled);
+    brightenFacialParts(mesh);
     const enter = options.enter === true;
     const pose = slotPose(slot, rowRise, showTeacher);
     mesh.position.set(pose.x, standY(pose), pose.z);
