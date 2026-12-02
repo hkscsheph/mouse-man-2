@@ -248,7 +248,6 @@ async function startShowTimer() {
     return;
   }
   durationInput.setCustomValidity('');
-  const startedAt = Date.now();
   const startButton = runForm.querySelector('button[type="submit"]');
   showTimerStarting = true;
   startButton.disabled = true;
@@ -258,7 +257,7 @@ async function startShowTimer() {
       setStatus('Cannot start the timer because the transfer folder is unavailable.');
       return;
     }
-    runStartedAt = startedAt;
+    runStartedAt = Date.now();
     runDurationMs = minutes * 60 * 1000;
     eatIntervalMs = registeredCount ? runDurationMs / registeredCount : 0;
     nextEatAt = runStartedAt + eatIntervalMs;
@@ -274,6 +273,17 @@ async function startShowTimer() {
 
 function startShowTimerOnce() {
   if (runStartedAt || showTimerStarting) return;
+  void startShowTimer();
+}
+
+function restartShowTimer() {
+  firstDemoCueSent = false;
+  const startedAt = Date.now();
+  runStartedAt = startedAt;
+  waitingForEat = false;
+  runFinished = false;
+  nextEatAt = startedAt + eatIntervalMs;
+  updateRunMetrics(startedAt);
   void startShowTimer();
 }
 
@@ -346,6 +356,7 @@ const signals = connectStageSignals({
       }
       updateRunMetrics();
     }
+    if (message.type === 'restartAll') restartShowTimer();
     if (message.type === 'prop' && message.kind === 'box') lightBox();
     if (message.type === 'prop' && (message.kind === 'figure' || message.kind === 'pose')) lightPose();
   },
@@ -369,6 +380,7 @@ function send(payload, label) {
     else firstDemoCueSent = true;
     startShowTimerOnce();
   }
+  if (payload?.type === 'restartAll') restartShowTimer();
 }
 
 function applyAction(action, signalId) {
