@@ -1,5 +1,8 @@
 import {
+  STAGE_CUE_LINES,
+  STAGE_TEXT_CUES,
   STAGE_WELCOME_LEAVE_DELAY,
+  STAGE_WELCOME_LINES,
   STAGE_WELCOME_SLIDE,
   createPixelChase,
   welcomeTextScale,
@@ -156,7 +159,11 @@ const welcomeEl = document.createElement('div');
 welcomeEl.id = 'stage-welcome';
 welcomeEl.hidden = true;
 welcomeEl.setAttribute('aria-hidden', 'true');
-welcomeEl.innerHTML = '<p>【歡迎來到創作週!】</p><p>【Welcome to the Project Week!】</p>';
+welcomeEl.replaceChildren(...STAGE_WELCOME_LINES[0].map((line) => {
+  const paragraph = document.createElement('p');
+  paragraph.textContent = line;
+  return paragraph;
+}));
 document.body.appendChild(welcomeEl);
 
 function placeWelcome(state) {
@@ -165,6 +172,16 @@ function placeWelcome(state) {
     return;
   }
   welcomeEl.hidden = false;
+  const lines = state.lines ?? STAGE_WELCOME_LINES[0];
+  const lineKey = lines.join('\n');
+  if (welcomeEl.dataset.lines !== lineKey) {
+    welcomeEl.dataset.lines = lineKey;
+    welcomeEl.replaceChildren(...lines.map((line) => {
+      const paragraph = document.createElement('p');
+      paragraph.textContent = line;
+      return paragraph;
+    }));
+  }
   let fontSize = Math.round(window.innerHeight * 0.2);
   welcomeEl.style.fontSize = `${fontSize}px`;
   while (fontSize > 36 && welcomeEl.offsetWidth > window.innerWidth * 0.96) {
@@ -477,6 +494,11 @@ function handleStageMessage(message) {
   }
   if (message?.type === 'stageBackground') {
     setStatus(`Stage background: ${cyclePhotoBackground()}`);
+    return;
+  }
+  if (message?.type === 'text') {
+    const lines = STAGE_TEXT_CUES[message.cue];
+    if (lines) pixel.showWelcome(lines);
     return;
   }
   if (message?.type === 'prop') {
@@ -945,6 +967,12 @@ window.addEventListener('keydown', (event) => {
   if (event.key === 'd' || event.key === 'D') {
     event.preventDefault();
     handleStageMessage({ type: 'admit' });
+    return;
+  }
+  const cue = STAGE_CUE_LINES[event.key];
+  if (cue && !isEditingControl && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    event.preventDefault();
+    pixel.showWelcome(cue);
     return;
   }
   if (event.key === '1' || event.key === '2' || event.key === '3' || event.key === '4' || event.key === '5') {

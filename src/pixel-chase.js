@@ -42,9 +42,33 @@ export function stageBuildingRowOffsets(widths, availableWidth, scale) {
 }
 
 export const STAGE_WELCOME_LINES = [
-  '【歡迎來到創作週!】',
-  '【Welcome to the Project Week!】',
+  ['【歡迎來到創作週!】', '【Welcome to the Project Week!】'],
+  ['想生存 就創作！', 'Create to survive!'],
 ];
+
+export const STAGE_SUBJECT_LINES = [
+  ['表演藝術', 'Performing Arts'],
+  ['音樂與聲音藝術', 'Music & Sonic Arts'],
+  ['空間研習', 'Spatial Studies'],
+  ['設計與視覺傳意', 'Design and Visual Communication'],
+  ['電影與錄像', 'Film and Video Arts'],
+];
+
+export const STAGE_CUE_LINES = {
+  6: STAGE_SUBJECT_LINES[0],
+  7: STAGE_SUBJECT_LINES[1],
+  8: STAGE_SUBJECT_LINES[2],
+  9: STAGE_SUBJECT_LINES[3],
+  0: STAGE_SUBJECT_LINES[4],
+};
+
+export const STAGE_TEXT_CUES = {
+  1: STAGE_SUBJECT_LINES[0],
+  2: STAGE_SUBJECT_LINES[1],
+  3: STAGE_SUBJECT_LINES[2],
+  4: STAGE_SUBJECT_LINES[3],
+  5: STAGE_SUBJECT_LINES[4],
+};
 export const STAGE_WELCOME_HOLD = 4;
 export const STAGE_WELCOME_SLIDE = 1.6;
 export const STAGE_WELCOME_LEAVE_DELAY = 0.5;
@@ -1326,6 +1350,68 @@ export function createPixelChase(canvas, options = {}) {
     return mice.findIndex((m) => m.id === id);
   }
 
+  function openingWelcome(extra = {}) {
+    const [lines, ...nextLines] = STAGE_WELCOME_LINES;
+    return {
+      phase: 'in',
+      t: 0,
+      progress: 0,
+      lines,
+      nextLines,
+      bringCat: nextLines.length === 0,
+      sequenceCat: true,
+      ...extra,
+    };
+  }
+
+  function continueWelcome(current) {
+    const pending = current?.nextLines ?? [];
+    if (!pending.length) {
+      if (current?.bringCat) catOnStage = true;
+      return null;
+    }
+    const [lines, ...nextLines] = pending;
+    return {
+      phase: 'in',
+      t: 0,
+      progress: 0,
+      timed: true,
+      lines,
+      nextLines,
+      sequenceCat: Boolean(current.sequenceCat),
+      bringCat: nextLines.length === 0 && Boolean(current.sequenceCat),
+    };
+  }
+
+  function stepWelcome(current, dt) {
+    const next = advanceStageWelcome(
+      current,
+      dt,
+      STAGE_WELCOME_HOLD,
+      STAGE_WELCOME_SLIDE,
+      STAGE_WELCOME_LEAVE_DELAY,
+    );
+    if (!next) return continueWelcome(current);
+    const progress = next.phase === 'in' ? Math.min(1, next.t / STAGE_WELCOME_SLIDE) : 1;
+    return { ...current, phase: next.phase, t: next.t, progress };
+  }
+
+  function showWelcome(lines) {
+    if (!Array.isArray(lines) || lines.length < 2) return false;
+    welcome = {
+      phase: 'in',
+      t: 0,
+      progress: 0,
+      timed: true,
+      lines,
+      nextLines: [],
+      bringCat: false,
+      sequenceCat: false,
+    };
+    publishWelcome();
+    return true;
+  }
+
   function addMouse(id, skinColor = null, options = {}) {
     if (indexOfMouse(id) >= 0) return false;
     const opensWelcome = stageMode && !catOnStage && !welcome && mice.length === 0;
@@ -1337,7 +1423,7 @@ export function createPixelChase(canvas, options = {}) {
       skinColor,
       slideScroll: options.enter ? scroll : null,
     });
-    if (opensWelcome) welcome = { phase: 'in', t: 0, progress: 0, origin: width };
+    if (opensWelcome) welcome = openingWelcome({ origin: width });
     return true;
   }
 
@@ -1400,9 +1486,7 @@ export function createPixelChase(canvas, options = {}) {
   function syncWelcomeEntrance(progress) {
     if (!stageMode || catOnStage || (welcome && !welcome.external)) return;
     const value = Math.min(1, Math.max(0, Number(progress) || 0));
-    if (!welcome) {
-      welcome = { phase: 'in', t: 0, progress: 0, external: true, origin: width, home: 0 };
-    }
+    if (!welcome) welcome = openingWelcome({ external: true, origin: width, home: 0 });
     if (welcome.phase !== 'in') return;
     welcome.progress = value;
     welcome.origin = width;
@@ -1425,6 +1509,7 @@ export function createPixelChase(canvas, options = {}) {
         progress: welcome.phase === 'in' ? welcome.progress ?? 0 : 1,
         origin: welcome.origin ?? width,
         home: welcome.home ?? 0,
+        lines: welcome.lines,
       }
       : null);
   }
@@ -1766,7 +1851,7 @@ export function createPixelChase(canvas, options = {}) {
     catRunTime += dt * catSpeed;
     if (welcome?.phase === 'in' && welcome.external) {
       // The bottom-stage mouse drives this entrance.
-    } else if (welcome?.phase === 'in') {
+    } else if (welcome?.phase === 'in' && !welcome.timed) {
       const entrance = firstMouseEntrance();
       welcome.progress = entrance.progress;
       welcome.origin = entrance.origin;
@@ -1776,15 +1861,7 @@ export function createPixelChase(canvas, options = {}) {
         welcome.t = 0;
       }
     } else if (welcome) {
-      const nextWelcome = advanceStageWelcome(
-        welcome,
-        dt,
-        STAGE_WELCOME_HOLD,
-        STAGE_WELCOME_SLIDE,
-        STAGE_WELCOME_LEAVE_DELAY,
-      );
-      if (!nextWelcome) catOnStage = true;
-      welcome = nextWelcome;
+      welcome = stepWelcome(welcome, dt);
     }
 
     if (flyingDrawing?.phase === 'slide') {
@@ -1939,8 +2016,9 @@ export function createPixelChase(canvas, options = {}) {
     const catDrawHeight = layout.catSize * catFrameHeight / catFrameWidth;
     const catRow = crawling ? catCatchRow : 0;
     const catY = groundY - Math.ceil((catFootRows[catRow] / catFrameHeight) * catDrawHeight);
-    const showRunningCat = !catHidden && (catOnStage || welcome?.phase === 'out');
-    const catDrawX = welcome?.phase === 'out'
+    const chasingWelcome = welcome?.phase === 'out' && welcome.bringCat;
+    const showRunningCat = !catHidden && (catOnStage || chasingWelcome);
+    const catDrawX = chasingWelcome
       ? welcomeCatX(welcome.t, layout.catX, -layout.catSize)
       : layout.catX;
     if (catRunSheet && showRunningCat) {
@@ -2153,7 +2231,7 @@ export function createPixelChase(canvas, options = {}) {
     const catRow = runFrame == null && crawling ? catCatchRow : 0;
     const catDrawHeight = Math.max(1, Math.round(layout.catSize * catFrameHeight / catFrameWidth));
     const catY = groundY - Math.ceil((catFootRows[catRow] / catFrameHeight) * catDrawHeight);
-    const catDrawX = welcome?.phase === 'out'
+    const catDrawX = welcome?.phase === 'out' && welcome.bringCat
       ? welcomeCatX(welcome.t, layout.catX, -layout.catSize)
       : catOnStage
         ? layout.catX
@@ -2246,6 +2324,7 @@ export function createPixelChase(canvas, options = {}) {
       return spriteScale;
     },
     addMouse,
+    showWelcome,
     syncWelcomeEntrance,
     removeMouse,
     clearMice,

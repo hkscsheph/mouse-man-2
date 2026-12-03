@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  STAGE_CUE_LINES,
   STAGE_WELCOME_HOLD,
   STAGE_WELCOME_LEAVE_DELAY,
   STAGE_WELCOME_LINES,
@@ -16,12 +17,22 @@ import {
 const restX = 100;
 const offX = 800;
 
-test('welcome copy is the two project-week lines', () => {
+test('welcome copy plays the project-week lines, then the survival lines', () => {
   assert.deepEqual(STAGE_WELCOME_LINES, [
-    '【歡迎來到創作週!】',
-    '【Welcome to the Project Week!】',
+    ['【歡迎來到創作週!】', '【Welcome to the Project Week!】'],
+    ['想生存 就創作！', 'Create to survive!'],
   ]);
   assert.equal(STAGE_WELCOME_HOLD, 4);
+});
+
+test('number keys 6 through 0 cue the five subject lines', () => {
+  assert.deepEqual(STAGE_CUE_LINES, {
+    6: ['表演藝術', 'Performing Arts'],
+    7: ['音樂與聲音藝術', 'Music & Sonic Arts'],
+    8: ['空間研習', 'Spatial Studies'],
+    9: ['設計與視覺傳意', 'Design and Visual Communication'],
+    0: ['電影與錄像', 'Film and Video Arts'],
+  });
 });
 
 test('welcome text scales up from the center, holds, then scales down to zero', () => {
