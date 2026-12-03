@@ -1,4 +1,4 @@
-import QRCode from 'qrcode';
+import { qrModules } from './qr-order.js';
 
 export const PRINTER_HEAD = 576;
 
@@ -10,14 +10,12 @@ export function formatRegistrationStamp(date) {
 
 export function qrGrid(text, width = PRINTER_HEAD) {
   if (!text) throw new Error('empty qr');
-  const qr = QRCode.create(text, { errorCorrectionLevel: 'M' });
-  const modules = qr.modules.size;
+  const { size: modules, data } = qrModules(text);
   const span = modules + 8;
   const symbol = width;
   const head = Math.max(symbol, PRINTER_HEAD);
   const left = Math.floor((head - symbol) / 2);
   const bits = new Uint8Array(head * symbol);
-  const data = qr.modules.data;
   for (let y = 0; y < symbol; y += 1) {
     const my = Math.floor((y * span) / symbol) - 4;
     for (let x = 0; x < symbol; x += 1) {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import QRCode from 'qrcode';
+import jsQR from 'jsqr';
 import { printerStatusText } from '../src/registration-print.js';
 import { formatRegistrationStamp, qrGrid, slipJob } from '../src/registration-slip.js';
 
@@ -35,4 +36,32 @@ test('registration slip is three rasters and the QR spans the full printer head'
   assert.equal(job[0], 0x1b);
   assert.equal(job.at(-4), 0x1d);
   assert.equal(job.at(-1), 0x00);
+});
+
+test('the registration order in the center of the QR still scans', () => {
+  const text = 'http://10.218.95.254:5173/?m=26120311007~a1b2c3';
+  const qr = qrGrid(text);
+  const pixels = new Uint8ClampedArray(qr.width * qr.height * 4);
+  pixels.fill(255);
+  let dark = 0;
+  let light = 0;
+  const center = Math.floor(qr.width / 2);
+  for (let y = center - 30; y <= center + 30; y += 1) {
+    for (let x = center - 40; x <= center + 40; x += 1) {
+      if (qr.bits[y * qr.width + x]) dark += 1;
+      else light += 1;
+    }
+  }
+  assert.ok(dark > 20);
+  assert.ok(light > dark);
+
+  for (let i = 0; i < qr.bits.length; i += 1) {
+    if (!qr.bits[i]) continue;
+    const pixel = i * 4;
+    pixels[pixel] = 0;
+    pixels[pixel + 1] = 0;
+    pixels[pixel + 2] = 0;
+  }
+  const found = jsQR(pixels, qr.width, qr.height);
+  assert.equal(found?.data, text);
 });
