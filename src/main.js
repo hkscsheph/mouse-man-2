@@ -834,13 +834,80 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-async function startCamera() {
+async function startCamera(deviceId) {
   const stream = await navigator.mediaDevices.getUserMedia({
-    video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+    video: deviceId
+      ? { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
+      : { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
     audio: false,
   });
+  const previous = video.srcObject;
   video.srcObject = stream;
+  if (previous instanceof MediaStream && previous !== stream) {
+    for (const track of previous.getTracks()) track.stop();
+  }
   await video.play();
+}
+
+async function listVideoDevices() {
+  if (!navigator.mediaDevices?.enumerateDevices) return [];
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  const seen = new Set();
+  return devices.filter((device) => {
+    if (device.kind !== 'videoinput' || !device.deviceId || seen.has(device.deviceId)) return false;
+    seen.add(device.deviceId);
+    return true;
+  });
+}
+
+let switchingCamera = false;
+
+async function switchRegistrationCamera() {
+  if (!registrationMode || switchingCamera || registrationBusy) return;
+  switchingCamera = true;
+  try {
+    const devices = await listVideoDevices();
+    const currentId = video.srcObject?.getVideoTracks?.()[0]?.getSettings?.().deviceId || '';
+    const currentIndex = devices.findIndex((device) => device.deviceId === currentId);
+    const next = devices.length > 1 ? devices[(Math.max(0, currentIndex) + 1) % devices.length] : null;
+    if (!next || next.deviceId === currentId) {
+      registrationMessage = 'Only one camera is available.';
+      updateRegistrationControls(latestFace);
+      return;
+    }
+    await startCamera(next.deviceId);
+    resetFaceTracking();
+    const label = next.label || `Camera ${devices.indexOf(next) + 1}`;
+    registrationMessage = `Camera: ${label}`;
+    updateRegistrationControls(latestFace);
+    window.setTimeout(() => {
+      if (registrationMessage === `Camera: ${label}`) {
+        registrationMessage = '';
+        updateRegistrationControls(latestFace);
+      }
+    }, 2000);
+  } catch (error) {
+    console.error(error);
+    registrationMessage = 'Could not switch cameras.';
+    updateRegistrationControls(latestFace);
+  } finally {
+    switchingCamera = false;
+  }
+}
+
+if (registrationMode) {
+  video.title = 'Switch camera';
+  video.setAttribute('aria-label', 'Switch camera');
+  video.tabIndex = 0;
+  video.addEventListener('click', () => {
+    void switchRegistrationCamera();
+  });
+  video.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    event.stopPropagation();
+    void switchRegistrationCamera();
+  });
 }
 
 async function loadSharedMouse(id) {

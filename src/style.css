@@ -975,6 +975,8 @@ html.registration-mode body,
   border-radius: 12px;
   opacity: 1;
   object-fit: cover;
+  pointer-events: auto;
+  cursor: pointer;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
   transform: scaleX(-1);
 }
