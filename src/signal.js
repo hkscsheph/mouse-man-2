@@ -471,7 +471,9 @@ ipcamForm.addEventListener('submit', (event) => {
 });
 
 window.addEventListener('keydown', (event) => {
-  const editing = document.activeElement === admitInput || document.activeElement === ipcamInput;
+  const editing = document.activeElement === admitInput
+    || document.activeElement === ipcamInput
+    || document.activeElement === durationInput;
   if (event.code === 'Space' || event.key === ' ') {
     if (!editing) {
       spacePressed = true;
