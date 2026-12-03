@@ -6,7 +6,7 @@ import test from 'node:test';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket } from 'ws';
-import { CAMERA_NUDGE, resolveSignalOscUrl, SIGNAL_OSC_UDP_PORT, SIGNAL_OSC_WS_PORT, signalActionFromOsc, signalControl, stageSignalOscPackets, stageSignalToOsc } from '../../src/signal/signal-osc.js';
+import { CAMERA_NUDGE, firstScanTextTimes, resolveSignalOscUrl, SIGNAL_OSC_UDP_PORT, SIGNAL_OSC_WS_PORT, signalActionFromOsc, signalControl, stageSignalOscPackets, stageSignalToOsc } from '../../src/signal/signal-osc.js';
 import { decodeOscPacket } from '../../src/signal/osc-decode.js';
 import { encodeOscMessage } from '../../src/signal/osc-encode.js';
 
@@ -102,6 +102,13 @@ test('maps each signal option onto the same stage message as its button', () => 
   assert.equal(signalActionFromOsc('/signal/text', [0]), null);
   assert.equal(signalActionFromOsc('/signal/text', [6]), null);
   assert.deepEqual(stageSignalToOsc({ type: 'text', cue: '4' }), { address: '/signal/text', args: [4] });
+  assert.deepEqual(firstScanTextTimes(), [
+    { cue: '6', delayMs: 60000 },
+    { cue: '7', delayMs: 120000 },
+    { cue: '8', delayMs: 180000 },
+    { cue: '9', delayMs: 240000 },
+    { cue: '0', delayMs: 300000 },
+  ]);
   assert.equal(signalActionFromOsc('/other/eat', [1]), null);
 });
 

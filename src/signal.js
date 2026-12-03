@@ -1,5 +1,5 @@
 import { createFallbackQrScanner, qrFrameReady } from './stage/stage-qr-scanner.js';
-import { resolveSignalOscUrl, SIGNAL_OSC_ROUTES, SIGNAL_OSC_UDP_PORT, STATION_NAMES, signalActionFromOsc, signalControl } from './signal/signal-osc.js';
+import { firstScanTextTimes, resolveSignalOscUrl, SIGNAL_OSC_ROUTES, SIGNAL_OSC_UDP_PORT, STATION_NAMES, signalActionFromOsc, signalControl } from './signal/signal-osc.js';
 import { connectStageSignals } from './stage/stage-ws.js';
 import { classPhotoChipRows, registrationMinuteSecond } from './class-photo-slots.js';
 import { listTransferRecords } from './transfer-folder.js';
@@ -148,6 +148,7 @@ let showTimerStarting = false;
 let timerPaused = false;
 let timerGeneration = 0;
 let firstDemoCueSent = false;
+let subjectTextTimers = [];
 
 function formatClock(totalSeconds) {
   const seconds = Math.max(0, Math.floor(totalSeconds));
@@ -301,6 +302,7 @@ function pauseShowTimer() {
   waitingForEat = false;
   stageInCount = 0;
   firstDemoCueSent = false;
+  clearSubjectTextTimers();
   scannedIds.clear();
   renderPendingMice();
   updateRunMetrics();
@@ -314,10 +316,25 @@ function resetShow() {
   pauseShowTimer();
 }
 
+function clearSubjectTextTimers() {
+  for (const timer of subjectTextTimers) window.clearTimeout(timer);
+  subjectTextTimers = [];
+}
+
+function scheduleSubjectTexts() {
+  clearSubjectTextTimers();
+  for (const { cue, delayMs } of firstScanTextTimes()) {
+    subjectTextTimers.push(window.setTimeout(() => {
+      signals.send({ type: 'text', cue, hold: 5 });
+    }, delayMs));
+  }
+}
+
 function emitFirstDemoCue() {
   if (firstDemoCueSent) return;
   firstDemoCueSent = true;
   signals.send({ type: 'demoCue' });
+  scheduleSubjectTexts();
 }
 
 runForm.addEventListener('submit', (event) => {

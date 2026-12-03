@@ -47,6 +47,16 @@ const CAMERA_VECTORS = Object.fromEntries(
   Object.values(CAMERA_DIRS).map(([x, depth, height, label]) => [`${x},${depth},${height}`, label]),
 );
 
+export const FIRST_SCAN_TEXT_CUES = ['6', '7', '8', '9', '0'];
+export const FIRST_SCAN_TEXT_INTERVAL_MS = 60000;
+
+export function firstScanTextTimes(
+  cues = FIRST_SCAN_TEXT_CUES,
+  intervalMs = FIRST_SCAN_TEXT_INTERVAL_MS,
+) {
+  return cues.map((cue, index) => ({ cue, delayMs: intervalMs * (index + 1) }));
+}
+
 export const SIGNAL_OSC_ROUTES = [
   ['/signal/demo', 'Demo guest'],
   ['/signal/eat', 'Eat closest. A string eats that mouse id'],

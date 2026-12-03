@@ -497,8 +497,8 @@ function handleStageMessage(message) {
     return;
   }
   if (message?.type === 'text') {
-    const lines = STAGE_TEXT_CUES[message.cue];
-    if (lines) pixel.showWelcome(lines);
+    const lines = STAGE_TEXT_CUES[message.cue] || STAGE_CUE_LINES[message.cue];
+    if (lines) pixel.showWelcome(lines, message.hold ?? 5);
     return;
   }
   if (message?.type === 'prop') {
@@ -972,7 +972,7 @@ window.addEventListener('keydown', (event) => {
   const cue = STAGE_CUE_LINES[event.key];
   if (cue && !isEditingControl && !event.ctrlKey && !event.metaKey && !event.altKey) {
     event.preventDefault();
-    pixel.showWelcome(cue);
+    pixel.showWelcome(cue, 5);
     return;
   }
   if (event.key === '1' || event.key === '2' || event.key === '3' || event.key === '4' || event.key === '5') {

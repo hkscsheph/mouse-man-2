@@ -1387,7 +1387,7 @@ export function createPixelChase(canvas, options = {}) {
     const next = advanceStageWelcome(
       current,
       dt,
-      STAGE_WELCOME_HOLD,
+      current.hold ?? STAGE_WELCOME_HOLD,
       STAGE_WELCOME_SLIDE,
       STAGE_WELCOME_LEAVE_DELAY,
     );
@@ -1396,13 +1396,14 @@ export function createPixelChase(canvas, options = {}) {
     return { ...current, phase: next.phase, t: next.t, progress };
   }
 
-  function showWelcome(lines) {
+  function showWelcome(lines, hold = STAGE_WELCOME_HOLD) {
     if (!Array.isArray(lines) || lines.length < 2) return false;
     welcome = {
       phase: 'in',
       t: 0,
       progress: 0,
       timed: true,
+      hold: Math.max(0, Number(hold) || STAGE_WELCOME_HOLD),
       lines,
       nextLines: [],
       bringCat: false,
