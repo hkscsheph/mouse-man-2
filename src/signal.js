@@ -1,5 +1,5 @@
 import { createFallbackQrScanner, qrFrameReady } from './stage/stage-qr-scanner.js';
-import { firstScanTextTimes, resolveSignalOscUrl, SIGNAL_OSC_ROUTES, SIGNAL_OSC_UDP_PORT, STATION_NAMES, signalActionFromOsc, signalControl } from './signal/signal-osc.js';
+import { firstScanTextTimes, resolveSignalOscUrl, SIGNAL_OSC_ROUTES, SIGNAL_OSC_UDP_PORT, SIGNAL_TEXT_KEYS, STATION_NAMES, signalActionFromOsc, signalControl } from './signal/signal-osc.js';
 import { connectStageSignals } from './stage/stage-ws.js';
 import { classPhotoChipRows, registrationMinuteSecond } from './class-photo-slots.js';
 import { listTransferRecords } from './transfer-folder.js';
@@ -48,7 +48,7 @@ root.innerHTML = `
       ${STATION_NAMES.map((name) => `<li data-station="${name}" data-state="unknown" aria-label="${name}: Unknown">${name}</li>`).join('')}
     </ul>
   </section>
-  <p id="signal-keys">Keys match the stage: <kbd>A</kbd> focuses the id field, <kbd>B</kbd> cycles the stage background, <kbd>D</kbd> demo guest, <kbd>E</kbd> eat, <kbd>Q</kbd> scratch, <kbd>1</kbd>–<kbd>5</kbd> props, <kbd>U</kbd> uniforms, <kbd>+</kbd>/<kbd>-</kbd> size, arrows move the camera, <kbd>F</kbd> toggles background effects, <kbd>H</kbd> cycles FPS (30/45/60), <kbd>T</kbd> toggles the stage HUD.</p>
+  <p id="signal-keys">Keys match the stage: <kbd>A</kbd> focuses the id field, <kbd>B</kbd> cycles the stage background, <kbd>D</kbd> demo guest, <kbd>E</kbd> eat, <kbd>Q</kbd> scratch, <kbd>1</kbd>–<kbd>5</kbd> props, <kbd>6</kbd>–<kbd>9</kbd> and <kbd>0</kbd> subject titles, <kbd>U</kbd> uniforms, <kbd>+</kbd>/<kbd>-</kbd> size, arrows move the camera, <kbd>F</kbd> toggles background effects, <kbd>H</kbd> cycles FPS (30/45/60), <kbd>T</kbd> toggles the stage HUD.</p>
   <form id="signal-admit">
     <label for="signal-id">Participant QR or mouse id</label>
     <input id="signal-id" type="text" autocomplete="off" placeholder="Paste a QR link or mouse id">
@@ -517,6 +517,12 @@ window.addEventListener('keydown', (event) => {
   if (prop) {
     event.preventDefault();
     applyAction(signalControl('prop', prop));
+    return;
+  }
+  const textCue = SIGNAL_TEXT_KEYS[event.key];
+  if (textCue) {
+    event.preventDefault();
+    applyAction(signalControl('text', textCue));
     return;
   }
   const key = event.key.toLowerCase();

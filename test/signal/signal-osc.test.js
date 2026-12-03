@@ -6,7 +6,7 @@ import test from 'node:test';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket } from 'ws';
-import { CAMERA_NUDGE, firstScanTextTimes, resolveSignalOscUrl, SIGNAL_OSC_UDP_PORT, SIGNAL_OSC_WS_PORT, signalActionFromOsc, signalControl, stageSignalOscPackets, stageSignalToOsc } from '../../src/signal/signal-osc.js';
+import { CAMERA_NUDGE, firstScanTextTimes, resolveSignalOscUrl, SIGNAL_OSC_UDP_PORT, SIGNAL_OSC_WS_PORT, SIGNAL_TEXT_KEYS, signalActionFromOsc, signalControl, stageSignalOscPackets, stageSignalToOsc } from '../../src/signal/signal-osc.js';
 import { decodeOscPacket } from '../../src/signal/osc-decode.js';
 import { encodeOscMessage } from '../../src/signal/osc-encode.js';
 
@@ -102,6 +102,16 @@ test('maps each signal option onto the same stage message as its button', () => 
   assert.equal(signalActionFromOsc('/signal/text/mmpa', [0]), null);
   assert.equal(signalActionFromOsc('/signal/text', [1]), null);
   assert.deepEqual(stageSignalToOsc({ type: 'text', cue: 'dvc' }), { address: '/signal/text/dvc', args: [1] });
+  assert.deepEqual(
+    ['6', '7', '8', '9', '0'].map((key) => stageSignalOscPackets(signalControl('text', SIGNAL_TEXT_KEYS[key]).payload)),
+    [
+      [{ address: '/signal/text/mmpa', args: [1] }, { address: '/signal/text/mmpa', args: [0] }],
+      [{ address: '/signal/text/msa', args: [1] }, { address: '/signal/text/msa', args: [0] }],
+      [{ address: '/signal/text/ess', args: [1] }, { address: '/signal/text/ess', args: [0] }],
+      [{ address: '/signal/text/dvc', args: [1] }, { address: '/signal/text/dvc', args: [0] }],
+      [{ address: '/signal/text/fda', args: [1] }, { address: '/signal/text/fda', args: [0] }],
+    ],
+  );
   assert.deepEqual(firstScanTextTimes(), [
     { cue: '6', delayMs: 60000 },
     { cue: '7', delayMs: 120000 },

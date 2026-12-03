@@ -15,6 +15,14 @@ const TEXT_CUES = {
   fda: '電影與錄像',
 };
 
+export const SIGNAL_TEXT_KEYS = {
+  6: 'mmpa',
+  7: 'msa',
+  8: 'ess',
+  9: 'dvc',
+  0: 'fda',
+};
+
 const PROP_LABELS = {
   figure: 'Pose',
   drawing: 'Draw',
