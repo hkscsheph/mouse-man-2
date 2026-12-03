@@ -1,5 +1,5 @@
 import { createCrowd } from './crowd.js';
-import { captureFacePortrait, initFace, readFace, resetFaceTracking } from './face.js';
+import { captureFacePortrait, getHumanEyeOffset, initFace, readFace, resetFaceTracking, setHumanEyeOffset } from './face.js';
 import {
   bindLiveFeatures,
   getEyePosition,
@@ -54,6 +54,8 @@ const nostrilScale = document.querySelector('#nostril-scale');
 const nostrilScaleVal = document.querySelector('#nostril-scale-val');
 const eyePosition = document.querySelector('#eye-position');
 const eyePositionValue = document.querySelector('#eye-position-value');
+const humanEyeOffset = document.querySelector('#human-eye-offset');
+const humanEyeOffsetValue = document.querySelector('#human-eye-offset-value');
 const chestPositionX = document.querySelector('#chest-position-x');
 const chestPositionXValue = document.querySelector('#chest-position-x-value');
 const chestPositionY = document.querySelector('#chest-position-y');
@@ -950,6 +952,12 @@ function applyEyePosition(value) {
   crowd.refitFaces();
 }
 
+function applyHumanEyeOffset(value) {
+  setHumanEyeOffset(value);
+  humanEyeOffset.value = String(getHumanEyeOffset());
+  humanEyeOffsetValue.textContent = getHumanEyeOffset().toFixed(2);
+}
+
 function applyPartTuning() {
   const chestX = Number(chestPositionX.value);
   const chestY = Number(chestPositionY.value);
@@ -1037,6 +1045,9 @@ nostrilScale.addEventListener('input', () => {
 });
 eyePosition.addEventListener('input', () => {
   applyEyePosition(eyePosition.value);
+});
+humanEyeOffset.addEventListener('input', () => {
+  applyHumanEyeOffset(humanEyeOffset.value);
 });
 
 for (const control of [chestPositionX, chestPositionY, chestPositionZ, chestTilt, earPosition, earTilt]) {
@@ -1200,6 +1211,7 @@ window.addEventListener('keydown', (event) => {
   }
 });
 applyEyePosition(eyePosition.value);
+applyHumanEyeOffset(humanEyeOffset.value);
 
 window.addEventListener('contextmenu', (event) => event.preventDefault());
 applyFeatureScale(featureScale.value);

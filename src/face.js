@@ -20,6 +20,8 @@ let lastResult = null;
 let lastReading = null;
 let lastPaint = 0;
 let paintedOnce = false;
+let humanEyeOffsetY = 0;
+let repaintEyes = false;
 
 const _mat = new THREE.Matrix4();
 const _pos = new THREE.Vector3();
@@ -166,7 +168,19 @@ function convexHull(points) {
   return lower.concat(upper);
 }
 
-function paintPatch(target, points, expand, roll = 0, warm = true) {
+const HUMAN_EYE_OFFSET_LIMIT = 0.35;
+
+export function getHumanEyeOffset() {
+  return humanEyeOffsetY;
+}
+
+export function setHumanEyeOffset(value) {
+  humanEyeOffsetY = THREE.MathUtils.clamp(Number(value) || 0, -HUMAN_EYE_OFFSET_LIMIT, HUMAN_EYE_OFFSET_LIMIT);
+  repaintEyes = true;
+  return humanEyeOffsetY;
+}
+
+function paintPatch(target, points, expand, roll = 0, warm = true, contentOffsetY = 0) {
   const width = mirror.width;
   const height = mirror.height;
   if (!width || !height || points.length < 3) return;
@@ -219,6 +233,7 @@ function paintPatch(target, points, expand, roll = 0, warm = true) {
   ctx.translate(cx, cy);
   ctx.rotate(roll);
   ctx.translate(-cx, -cy);
+  ctx.translate(0, -contentOffsetY * boxH);
   ctx.drawImage(mirror, 0, 0);
   ctx.restore();
   if (warm) {
@@ -260,7 +275,14 @@ function paintAll(lm, roll) {
   const expand = { leftEye: 1.18, rightEye: 1.18, nose: 1.42, mouth: 1.22 };
   for (const key of ['leftEye', 'rightEye', 'nose', 'mouth']) {
     const isEye = key === 'leftEye' || key === 'rightEye';
-    paintPatch(patches[key], gather(lm, indices[key], brows[key]), expand[key], isEye ? roll : 0, !isEye);
+    paintPatch(
+      patches[key],
+      gather(lm, indices[key], brows[key]),
+      expand[key],
+      isEye ? roll : 0,
+      !isEye,
+      isEye ? humanEyeOffsetY : 0,
+    );
   }
 }
 
@@ -396,7 +418,8 @@ export function readFace(video, now) {
   }
 
   let patchesDirty = false;
-  if (!paintedOnce || now - lastPaint >= PAINT_INTERVAL) {
+  if (!paintedOnce || repaintEyes || now - lastPaint >= PAINT_INTERVAL) {
+    repaintEyes = false;
     updateMirror(video);
     paintAll(lm, pose.roll);
     lastPaint = now;
