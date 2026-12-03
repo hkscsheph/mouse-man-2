@@ -5,6 +5,7 @@ import {
   fetchTransferRecord,
   listTransferRecords,
   loadTransferPerspective,
+  planTransferSync,
   saveTransferPerspective,
   transferPhotoUrl,
 } from './transfer-folder.js';
@@ -60,8 +61,10 @@ function hideCard() {
   card.hidden = true;
   cardImage.removeAttribute('src');
 }
-const seen = new Set();
+const folderVersions = new Map();
+const folderMice = new Map();
 let syncing = false;
+let syncQueued = false;
 let uniformsEnabled = DEFAULT_STAGE_UNIFORM_ENABLED;
 let spacePressed = false;
 let statusHiddenByUser = true;
@@ -124,55 +127,78 @@ async function fillAllWithFirstMouse() {
   showStatus(`${photo.listIds().length} in the class photo`);
 }
 
+function rememberFolderMouse(record, canvases) {
+  folderMice.set(record.id, {
+    id: record.id,
+    canvases,
+    traits: record.snapshot.traits,
+    faceSettings: {
+      featureScale: record.snapshot.featureScale,
+      nostrilScale: record.snapshot.nostrilScale,
+      eyePosition: record.snapshot.eyePosition,
+    },
+    partTuning: { ...DEFAULT_PART_TUNING, ...record.snapshot.partTuning },
+  });
+}
+
+async function addFolderMouse(id) {
+  const record = await fetchTransferRecord(id);
+  const canvases = await canvasesFromSnapshot(record.snapshot);
+  const figure = photo.addFigure(
+    record.id,
+    canvases,
+    record.snapshot.traits,
+    {
+      featureScale: record.snapshot.featureScale,
+      nostrilScale: record.snapshot.nostrilScale,
+      eyePosition: record.snapshot.eyePosition,
+    },
+    { ...DEFAULT_PART_TUNING, ...record.snapshot.partTuning },
+  );
+  if (!figure) return false;
+  folderVersions.set(record.id, Number(record.createdAt) || 0);
+  rememberFolderMouse(record, canvases);
+  return true;
+}
+
 async function syncFolder() {
-  if (syncing) return;
+  if (syncing) {
+    syncQueued = true;
+    return;
+  }
   syncing = true;
   try {
     const entries = await listTransferRecords();
-    for (let index = 0; index < entries.length && index < 30; index += 1) {
-      const entry = entries[index];
-      if (seen.has(entry.id)) continue;
+    const plan = planTransferSync({
+      shown: photo.listIds(),
+      versions: folderVersions,
+      entries,
+    });
+    for (const id of plan.remove) {
+      photo.removeFigure(id);
+      folderVersions.delete(id);
+      folderMice.delete(id);
+    }
+    for (const id of plan.add) {
       try {
-        const record = await fetchTransferRecord(entry.id);
-        const canvases = await canvasesFromSnapshot(record.snapshot);
-        const figure = photo.addFigure(
-          record.id,
-          canvases,
-          record.snapshot.traits,
-          {
-            featureScale: record.snapshot.featureScale,
-            nostrilScale: record.snapshot.nostrilScale,
-            eyePosition: record.snapshot.eyePosition,
-          },
-          { ...DEFAULT_PART_TUNING, ...record.snapshot.partTuning },
-          { slot: index },
-        );
-        if (!figure) continue;
-        if (index === 0 && !firstMouse) {
-          firstMouse = {
-            id: record.id,
-            canvases,
-            traits: record.snapshot.traits,
-            faceSettings: {
-              featureScale: record.snapshot.featureScale,
-              nostrilScale: record.snapshot.nostrilScale,
-              eyePosition: record.snapshot.eyePosition,
-            },
-            partTuning: { ...DEFAULT_PART_TUNING, ...record.snapshot.partTuning },
-          };
-        }
-        seen.add(record.id);
+        await addFolderMouse(id);
       } catch (error) {
-        console.error('transfer record skipped', entry.id, error);
+        console.error('transfer record skipped', id, error);
       }
     }
-    const count = photo.listIds().length;
+    for (const seat of plan.place) photo.placeFigure(seat.id, seat.slot);
+    firstMouse = folderMice.get(plan.place[0]?.id) ?? null;
+    const count = plan.place.filter((seat) => photo.listIds().includes(seat.id)).length;
     showStatus(count ? `${count} from the shared folder` : 'Waiting for registration captures…');
   } catch (error) {
     console.error(error);
     showStatus('Could not read the shared folder.');
   } finally {
     syncing = false;
+    if (syncQueued) {
+      syncQueued = false;
+      void syncFolder();
+    }
   }
 }
 
@@ -203,8 +229,11 @@ if (import.meta.hot) {
 }
 const initialFolderSync = syncFolder();
 void initialFolderSync;
-setInterval(() => void syncFolder(), 1500);
-window.addEventListener('pagehide', () => window.clearInterval(backgroundSyncTimer), { once: true });
+const folderSyncTimer = window.setInterval(() => void syncFolder(), 1500);
+window.addEventListener('pagehide', () => {
+  window.clearInterval(backgroundSyncTimer);
+  window.clearInterval(folderSyncTimer);
+}, { once: true });
 
 const captureRequestId = new URLSearchParams(location.search).get('capture-frame');
 if (captureRequestId) {

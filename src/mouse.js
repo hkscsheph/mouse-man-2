@@ -1509,6 +1509,9 @@ export function createMouse(canvases, options = {}) {
         pants: mats.pants,
         belly,
       };
+      if (mats.shirt && mats.uniformTrim) {
+        root.userData.uniformMaterials = { shirt: mats.shirt, trim: mats.uniformTrim };
+      }
       setMouseUniform(root, uniformEnabled);
     } else {
       addAccessories(head, torso, mats, traits, ears);
@@ -1518,6 +1521,13 @@ export function createMouse(canvases, options = {}) {
   // staticFace = restored / QR mouse — never wire webcam patch canvases.
   root.userData.liveCanvases = options.staticFace ? null : canvases;
   return root;
+}
+
+export function setMouseUniformColor(mouse, color) {
+  const materials = mouse.userData.uniformMaterials;
+  if (!materials) return;
+  materials.shirt.color.set(color);
+  materials.trim.color.set(color).multiplyScalar(0.8);
 }
 
 export function setMouseUniform(mouse, enabled) {

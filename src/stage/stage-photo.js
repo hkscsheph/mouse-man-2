@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createMouse, disposeMouse, setMouseUniform, UNIFORM_COLORS } from '../mouse.js';
+import { createMouse, disposeMouse, setMouseUniform, setMouseUniformColor, UNIFORM_COLORS } from '../mouse.js';
 import { createFrameRateLimiter } from './frame-rate.js';
 import { createScratchStyle, drawScratches } from './stage-scratch.js';
 
@@ -958,6 +958,42 @@ export function createStagePhoto(canvas, {
     return null;
   }
 
+  function applySlotPose(entry) {
+    const pose = slotPose(entry.slot, rowRise, showTeacher);
+    entry.mesh.position.set(pose.x, standY(pose), pose.z);
+    entry.mesh.rotation.y = pose.ry;
+    entry.mesh.scale.setScalar(pose.s);
+    setMouseUniformColor(entry.mesh, stageUniformColor(entry.slot));
+  }
+
+  function removeFigure(id) {
+    const index = roster.findIndex((entry) => entry.id === id);
+    if (index < 0) return false;
+    const entry = roster[index];
+    finishEntrance(entry, false);
+    scene.remove(entry.mesh);
+    disposeMouse(entry.mesh);
+    roster.splice(index, 1);
+    renderScratchOverlay();
+    frame();
+    return true;
+  }
+
+  function placeFigure(id, slot) {
+    const entry = roster.find((item) => item.id === id);
+    if (!entry || !Number.isInteger(slot) || slot < 0 || slot >= MAX) return false;
+    if (entry.slot === slot) return true;
+    const occupant = roster.find((item) => item !== entry && item.slot === slot);
+    if (occupant) {
+      occupant.slot = entry.slot;
+      applySlotPose(occupant);
+    }
+    entry.slot = slot;
+    applySlotPose(entry);
+    frame();
+    return true;
+  }
+
   function listIds() {
     return roster.filter((r) => r.presented && !r.eaten).map((r) => r.id);
   }
@@ -1014,6 +1050,8 @@ export function createStagePhoto(canvas, {
   return {
     ready: teacher ? teacher.userData.ready : Promise.resolve(),
     addFigure,
+    removeFigure,
+    placeFigure,
     playEntrance,
     scratchOut,
     clearRoster,
