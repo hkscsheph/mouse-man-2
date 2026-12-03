@@ -8,6 +8,7 @@ import net from 'node:net';
 import { basename, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { duplicateTransferFolder, removeStoredMice } from '../src/local-transfer-store.js';
+import { nextRegistrationOrder, registrationId } from '../src/persist.js';
 
 const ffmpegPath = createRequire(import.meta.url)('ffmpeg-static');
 const legacyMouseStore = resolve(fileURLToPath(new URL('..', import.meta.url)), '.dev-data', 'mice');
@@ -312,6 +313,33 @@ async function localTransferPhotoApi(req, res) {
   }
 }
 
+const reservedRegistrationIds = new Set();
+let registrationLock = Promise.resolve();
+
+function withRegistrationLock(task) {
+  const run = registrationLock.then(task, task);
+  registrationLock = run.then(() => {}, () => {});
+  return run;
+}
+
+async function allocateRegistrationId() {
+  return withRegistrationLock(async () => {
+    const ids = [...reservedRegistrationIds];
+    let names = [];
+    try {
+      names = await readdir(localTransferStore);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+    for (const name of names) {
+      if (name.endsWith('.json')) ids.push(name.slice(0, -'.json'.length));
+    }
+    const id = registrationId(nextRegistrationOrder(ids));
+    reservedRegistrationIds.add(id);
+    return id;
+  });
+}
+
 async function localTransferApi(req, res) {
   if (req.method === 'OPTIONS') {
     sendJson(res, 204, {});
@@ -392,6 +420,15 @@ async function localTransferApi(req, res) {
   }
 
   if (req.method === 'POST') {
+    if (new URL(req.url, 'http://localhost').searchParams.get('allocate') === '1') {
+      try {
+        sendJson(res, 200, { id: await allocateRegistrationId() });
+      } catch (error) {
+        console.error('registration id allocation failed', error);
+        sendJson(res, 500, { error: 'could not allocate a registration id' });
+      }
+      return;
+    }
     let record;
     try {
       record = await readJsonBody(req, 8 * 1024 * 1024);

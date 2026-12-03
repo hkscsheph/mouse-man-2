@@ -19,7 +19,8 @@ test('places registration order left to right on the class photo, back row first
   );
 });
 
-test('shows only the minute and second from a registration id', () => {
+test('shows the registration order, or minute and second from an older id', () => {
+  assert.equal(registrationMinuteSecond('26120311007'), '007');
   assert.equal(registrationMinuteSecond('2611301546386d07cabf'), '46:38');
   assert.equal(registrationMinuteSecond('pending01'), 'pending01');
 });

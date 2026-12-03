@@ -17,7 +17,6 @@ import {
   publishSnapshot,
   shareUrlForId,
   snapshotFromMouse,
-  timestampId,
 } from './persist.js';
 import { printRegistrationSlip, printerStatusText } from './registration-print.js';
 import { renderShareQr } from './qr.js';
@@ -28,6 +27,7 @@ import {
   fetchTransferRecord,
   listTransferRecords,
   publishTransferPhoto,
+  allocateRegistrationId,
   publishTransferRecord,
 } from './transfer-folder.js';
 import { renderStudentCard } from './student-card.js';
@@ -475,7 +475,7 @@ async function registerParticipant() {
   try {
     portrait = captureFacePortrait(video, face.bounds, face.outline);
     lockFaceSnapshot(actor);
-    actor.mesh.userData.mouseId = timestampId();
+    actor.mesh.userData.mouseId = await allocateRegistrationId();
     registrationStatus.textContent = 'Saving participant and creating QR…';
     await persistLiveMouse(actor);
     if (!actor.saved || !actor.mesh.userData.mouseId) {

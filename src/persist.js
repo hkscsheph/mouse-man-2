@@ -29,14 +29,28 @@ export function newMouseId() {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 }
 
-/** Timestamp plus random suffix, used as a collision-resistant registration id and filename. */
-export function timestampId(date = new Date(), cryptoApi = globalThis.crypto) {
+const REGISTRATION_ID = /^(\d{8})(\d{3})$/;
+
+/** yymmddhh plus a 3-digit registration order, used as the mouse id and filename. */
+export function registrationId(order, date = new Date()) {
   const pad = (value) => String(value).padStart(2, '0');
-  const timestamp = `${pad(date.getFullYear() % 100)}${pad(date.getMonth() + 1)}${pad(date.getDate())}${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
-  const suffix = typeof cryptoApi?.randomUUID === 'function'
-    ? cryptoApi.randomUUID().replace(/-/g, '').slice(0, 8)
-    : Math.random().toString(36).slice(2, 10).padEnd(8, '0');
-  return `${timestamp}${suffix}`;
+  const stamp = `${pad(date.getFullYear() % 100)}${pad(date.getMonth() + 1)}${pad(date.getDate())}${pad(date.getHours())}`;
+  const sequence = Math.trunc(Number(order));
+  if (!Number.isInteger(sequence) || sequence < 1 || sequence > 999) {
+    throw new RangeError('Registration order must be from 1 to 999');
+  }
+  return `${stamp}${String(sequence).padStart(3, '0')}`;
+}
+
+export function registrationOrder(id) {
+  const match = REGISTRATION_ID.exec(String(id || ''));
+  return match ? Number(match[2]) : 0;
+}
+
+export function nextRegistrationOrder(ids) {
+  let order = 0;
+  for (const id of ids) order = Math.max(order, registrationOrder(id));
+  return order + 1;
 }
 
 export function colorToHex(color) {

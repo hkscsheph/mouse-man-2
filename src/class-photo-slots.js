@@ -25,8 +25,10 @@ export function classPhotoChipRows(ids) {
   return rows.reverse();
 }
 
-/** Minute and second from a YYMMDDHHmmss registration id. */
+/** Short chip label: registration order, or minute:second from an older id. */
 export function registrationMinuteSecond(id) {
+  const order = /^(\d{8})(\d{3})$/.exec(String(id));
+  if (order) return order[2];
   const match = /^\d{8}(\d{2})(\d{2})/.exec(String(id));
   return match ? `${match[1]}:${match[2]}` : String(id);
 }

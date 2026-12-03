@@ -44,6 +44,14 @@ export async function publishTransferPhoto(id, blob) {
   }
 }
 
+export async function allocateRegistrationId() {
+  const response = await fetch(transferApiUrl('allocate=1'), { method: 'POST' });
+  if (!response.ok) throw new Error(`registration id ${response.status}`);
+  const payload = await response.json();
+  if (!/^\d{11}$/.test(payload?.id || '')) throw new Error('registration id missing');
+  return payload.id;
+}
+
 export async function publishTransferRecord(record) {
   try {
     const response = await fetch(transferApiUrl(), {
