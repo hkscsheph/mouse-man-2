@@ -2,8 +2,7 @@ import {
   STAGE_WELCOME_LEAVE_DELAY,
   STAGE_WELCOME_SLIDE,
   createPixelChase,
-  welcomeEntranceX,
-  welcomeTextX,
+  welcomeTextScale,
 } from './pixel-chase.js';
 import { createStagePhoto, DEFAULT_STAGE_UNIFORM_ENABLED } from './stage/stage-photo.js';
 import { createFrameRateLimiter } from './stage/frame-rate.js';
@@ -172,28 +171,22 @@ function placeWelcome(state) {
     fontSize -= 2;
     welcomeEl.style.fontSize = `${fontSize}px`;
   }
-  const lineHeight = welcomeEl.firstElementChild.getBoundingClientRect().height;
   const view = pixelCanvas.getBoundingClientRect();
-  welcomeEl.style.top = `${Math.max(0, view.bottom - lineHeight * 1.22)}px`;
+  const photoBox = photoCanvas.getBoundingClientRect();
+  const borderY = view.top < photoBox.top
+    ? (view.bottom + photoBox.top) / 2
+    : (photoBox.bottom + view.top) / 2;
+  welcomeEl.style.top = `${borderY - welcomeEl.offsetHeight / 2}px`;
   const blockWidth = welcomeEl.offsetWidth;
   const restX = view.left + Math.max(0, (view.width - blockWidth) / 2);
-  const scale = view.width / Math.max(1, pixelCanvas.width);
-  let offX = view.right;
-  if (state.phase === 'in') {
-    const startX = state.origin ?? pixelCanvas.width;
-    const homeX = state.home ?? 0;
-    const span = startX - homeX;
-    const edgeProgress = span > 1 ? (startX - pixelCanvas.width) / span : 0;
-    const restCanvas = (restX - view.left) / scale;
-    const offCanvas = edgeProgress > 0 && edgeProgress < 0.95
-      ? (pixelCanvas.width - restCanvas * edgeProgress) / (1 - edgeProgress)
-      : startX;
-    offX = view.left + offCanvas * scale;
-  }
-  const x = state.phase === 'in'
-    ? welcomeEntranceX(state.progress, restX, offX)
-    : welcomeTextX(state.phase, state.t, restX, offX, STAGE_WELCOME_SLIDE, STAGE_WELCOME_LEAVE_DELAY);
-  welcomeEl.style.transform = `translate3d(${x}px, 0, 0)`;
+  const textScale = welcomeTextScale(
+    state.phase,
+    state.t,
+    state.progress,
+    STAGE_WELCOME_SLIDE,
+    STAGE_WELCOME_LEAVE_DELAY,
+  );
+  welcomeEl.style.transform = `translate3d(${restX}px, 0, 0) scale(${textScale})`;
 }
 
 const pixel = createPixelChase(pixelCanvas, {

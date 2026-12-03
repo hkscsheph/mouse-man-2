@@ -9,6 +9,7 @@ import {
   welcomeCatX,
   welcomeEntranceProgress,
   welcomeEntranceX,
+  welcomeTextScale,
   welcomeTextX,
 } from '../../src/pixel-chase.js';
 
@@ -17,20 +18,35 @@ const offX = 800;
 
 test('welcome copy is the two project-week lines', () => {
   assert.deepEqual(STAGE_WELCOME_LINES, [
-    '【歡迎來到創作週！】',
-    '【Welcome to the Project Week】',
+    '【歡迎來到創作週!】',
+    '【Welcome to the Project Week!】',
   ]);
   assert.equal(STAGE_WELCOME_HOLD, 4);
 });
 
-test('welcome text enters from the right, holds, then leaves to the right', () => {
-  assert.equal(welcomeTextX('in', 0, restX, offX), offX);
-  assert.equal(welcomeTextX('in', STAGE_WELCOME_SLIDE, restX, offX), restX);
-  assert.ok(welcomeTextX('in', STAGE_WELCOME_SLIDE / 2, restX, offX) > restX);
-  assert.equal(welcomeTextX('hold', 2.5, restX, offX), restX);
-  assert.equal(welcomeTextX('out', 0, restX, offX), restX);
-  assert.equal(welcomeTextX('out', STAGE_WELCOME_SLIDE, restX, offX), offX);
-  assert.ok(welcomeTextX('out', STAGE_WELCOME_SLIDE / 2, restX, offX) > restX);
+test('welcome text scales up from the center, holds, then scales down to zero', () => {
+  assert.equal(welcomeTextScale('in', 0, 0), 0);
+  assert.equal(welcomeTextScale('in', 0, 1), 1);
+  const growing = welcomeTextScale('in', 0, 0.5);
+  assert.ok(growing > 0 && growing < 1);
+  assert.equal(welcomeTextScale('hold', 2.5, 1), 1);
+  assert.equal(welcomeTextScale('out', 0, 1), 1);
+  assert.equal(
+    welcomeTextScale('out', STAGE_WELCOME_LEAVE_DELAY, 1, STAGE_WELCOME_SLIDE, STAGE_WELCOME_LEAVE_DELAY),
+    1,
+  );
+  assert.equal(
+    welcomeTextScale('out', STAGE_WELCOME_LEAVE_DELAY + STAGE_WELCOME_SLIDE, 1, STAGE_WELCOME_SLIDE, STAGE_WELCOME_LEAVE_DELAY),
+    0,
+  );
+  const shrinking = welcomeTextScale(
+    'out',
+    STAGE_WELCOME_LEAVE_DELAY + STAGE_WELCOME_SLIDE / 2,
+    1,
+    STAGE_WELCOME_SLIDE,
+    STAGE_WELCOME_LEAVE_DELAY,
+  );
+  assert.ok(shrinking > 0 && shrinking < 1);
 });
 
 test('welcome text enters with the mouse and arrives when the mouse does', () => {

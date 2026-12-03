@@ -66,6 +66,14 @@ export function welcomeEntranceX(progress, restX, offX) {
   return offX + (restX - offX) * k;
 }
 
+/** 0 at the center point, 1 at full size. The block grows in, holds, then shrinks away. */
+export function welcomeTextScale(phase, t, progress = 1, slide = STAGE_WELCOME_SLIDE, leaveDelay = 0) {
+  if (phase === 'hold') return 1;
+  if (phase === 'in') return smoothStep(progress);
+  const elapsed = Math.max(0, t - leaveDelay);
+  return 1 - smoothStep(elapsed / slide);
+}
+
 /** Horizontal position of the welcome block. `offX` is fully off the right edge. */
 export function welcomeTextX(phase, t, restX, offX, slide = STAGE_WELCOME_SLIDE, leaveDelay = 0) {
   if (phase === 'hold') return restX;
