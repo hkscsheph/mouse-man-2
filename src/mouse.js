@@ -441,6 +441,7 @@ const EYE_SHADE_STRENGTH = 0.82;
 
 const EYE_CONTRAST_MID = 118;
 let eyeDisplayContrast = 1;
+let eyeShadeEnabled = true;
 
 export function contrastEyePixels(data, contrast) {
   const gain = Number(contrast) || 1;
@@ -537,7 +538,7 @@ function eyeShadeCanvas(source) {
 }
 
 function textureForFace(canvas, key) {
-  const shaded = EYE_PATCHES.has(key) ? eyeShadeCanvas(canvas) : canvas;
+  const shaded = eyeShadeEnabled && EYE_PATCHES.has(key) ? eyeShadeCanvas(canvas) : canvas;
   const tex = new THREE.CanvasTexture(shaded);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
@@ -558,7 +559,7 @@ function faceMaterial(canvas, key) {
     polygonOffsetFactor: -4,
     polygonOffsetUnits: -4,
   });
-  if (EYE_PATCHES.has(key)) material.toneMapped = false;
+  if (eyeShadeEnabled && EYE_PATCHES.has(key)) material.toneMapped = false;
   return material;
 }
 
@@ -1437,7 +1438,9 @@ export function createMouse(canvases, options = {}) {
   addWhiskers(head, mats, traits, ownGeometries);
 
   const previousEyeContrast = eyeDisplayContrast;
+  const previousEyeShade = eyeShadeEnabled;
   eyeDisplayContrast = Math.max(1, Number(options.eyeContrast) || 1);
+  eyeShadeEnabled = options.rawFaceColor !== true;
   let planes;
   try {
     planes = {
@@ -1448,6 +1451,7 @@ export function createMouse(canvases, options = {}) {
     };
   } finally {
     eyeDisplayContrast = previousEyeContrast;
+    eyeShadeEnabled = previousEyeShade;
   }
   root.userData.planes = planes;
   if (options.faceSettings) {

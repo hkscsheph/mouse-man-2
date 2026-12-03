@@ -4,29 +4,15 @@ import { createMouse, DEFAULT_PART_TUNING, disposeMouse, setMouseUniform } from 
 
 const CARD_WIDTH = 720;
 const CARD_HEIGHT = 960;
-const CARD_GAIN = 0.82;
-const CARD_CONTRAST = 1.4;
-const CARD_PIVOT = 0.46;
 
-export function gradeStudentCardPixels(data) {
-  for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] < 8) continue;
-    for (let channel = 0; channel < 3; channel += 1) {
-      const lifted = Math.min(1, (data[i + channel] / 255) * CARD_GAIN);
-      const contrasted = (lifted - CARD_PIVOT) * CARD_CONTRAST + CARD_PIVOT;
-      data[i + channel] = Math.min(255, Math.max(0, Math.round(contrasted * 255)));
-    }
-  }
-}
-
-function brightenFacePhotos(mouse) {
+function resetFaceColor(mouse) {
   mouse.traverse((child) => {
     if (!child.userData?.isFace) return;
     const materials = Array.isArray(child.material) ? child.material : [child.material];
     for (const material of materials) {
-      if (!material?.color) continue;
-      material.toneMapped = false;
-      material.color.multiplyScalar(1.12);
+      if (!material) continue;
+      material.toneMapped = true;
+      material.color?.set(0xffffff);
     }
   });
 }
@@ -55,10 +41,11 @@ export async function renderStudentCard(snapshot, uniformColor) {
     partTuning: { ...DEFAULT_PART_TUNING, ...snapshot.partTuning },
     id: snapshot.id,
     staticFace: true,
+    rawFaceColor: true,
     switchableUniformColor: uniformColor,
   });
   setMouseUniform(mouse, true);
-  brightenFacePhotos(mouse);
+  resetFaceColor(mouse);
   await waitForBadge(mouse);
 
   const canvas = document.createElement('canvas');
@@ -72,15 +59,15 @@ export async function renderStudentCard(snapshot, uniformColor) {
   renderer.setSize(CARD_WIDTH, CARD_HEIGHT, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.05;
   renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight(0xfff4e4, 0x8d735c, 0.9));
-  const key = new THREE.DirectionalLight(0xfff7ee, 1.2);
+  scene.add(new THREE.HemisphereLight(0xfff4e4, 0x8d735c, 0.85));
+  const key = new THREE.DirectionalLight(0xfff7ee, 1.15);
   key.position.set(-1.4, 3.2, 3.4);
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xffd8c2, 0.4);
+  const fill = new THREE.DirectionalLight(0xffd8c2, 0.35);
   fill.position.set(2.2, 1.6, 2);
   scene.add(fill);
   scene.add(mouse);
@@ -98,15 +85,7 @@ export async function renderStudentCard(snapshot, uniformColor) {
   camera.updateProjectionMatrix();
 
   renderer.render(scene, camera);
-  const graded = document.createElement('canvas');
-  graded.width = CARD_WIDTH;
-  graded.height = CARD_HEIGHT;
-  const ctx = graded.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(canvas, 0, 0);
-  const image = ctx.getImageData(0, 0, CARD_WIDTH, CARD_HEIGHT);
-  gradeStudentCardPixels(image.data);
-  ctx.putImageData(image, 0, 0);
-  const blob = await new Promise((resolve) => graded.toBlob(resolve, 'image/png'));
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
   disposeMouse(mouse);
   renderer.dispose();
   if (!blob) throw new Error('Could not encode the student card');
