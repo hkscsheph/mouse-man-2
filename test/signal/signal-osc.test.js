@@ -113,12 +113,22 @@ test('maps each signal option onto the same stage message as its button', () => 
     ],
   );
   assert.deepEqual(firstScanTextTimes(), [
-    { cue: '6', delayMs: 60000 },
-    { cue: '7', delayMs: 120000 },
-    { cue: '8', delayMs: 180000 },
-    { cue: '9', delayMs: 240000 },
-    { cue: '0', delayMs: 300000 },
+    { cue: 'mmpa', delayMs: 60000 },
+    { cue: 'msa', delayMs: 120000 },
+    { cue: 'ess', delayMs: 180000 },
+    { cue: 'dvc', delayMs: 240000 },
+    { cue: 'fda', delayMs: 300000 },
   ]);
+  assert.deepEqual(
+    firstScanTextTimes().map(({ cue }) => stageSignalOscPackets({ type: 'text', cue, hold: 5 })),
+    [
+      [{ address: '/signal/text/mmpa', args: [1] }, { address: '/signal/text/mmpa', args: [0] }],
+      [{ address: '/signal/text/msa', args: [1] }, { address: '/signal/text/msa', args: [0] }],
+      [{ address: '/signal/text/ess', args: [1] }, { address: '/signal/text/ess', args: [0] }],
+      [{ address: '/signal/text/dvc', args: [1] }, { address: '/signal/text/dvc', args: [0] }],
+      [{ address: '/signal/text/fda', args: [1] }, { address: '/signal/text/fda', args: [0] }],
+    ],
+  );
   assert.equal(signalActionFromOsc('/other/eat', [1]), null);
 });
 

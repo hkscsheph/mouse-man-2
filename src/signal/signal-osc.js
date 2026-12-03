@@ -55,7 +55,7 @@ const CAMERA_VECTORS = Object.fromEntries(
   Object.values(CAMERA_DIRS).map(([x, depth, height, label]) => [`${x},${depth},${height}`, label]),
 );
 
-export const FIRST_SCAN_TEXT_CUES = ['6', '7', '8', '9', '0'];
+export const FIRST_SCAN_TEXT_CUES = ['6', '7', '8', '9', '0'].map((key) => SIGNAL_TEXT_KEYS[key]);
 export const FIRST_SCAN_TEXT_INTERVAL_MS = 60000;
 
 export function firstScanTextTimes(
@@ -145,8 +145,10 @@ export function stageSignalToOsc(message) {
         : null;
     case 'hud':
       return { address: '/signal/hud', args: [1] };
-    case 'text':
-      return TEXT_CUES[message.cue] ? { address: `/signal/text/${message.cue}`, args: [1] } : null;
+    case 'text': {
+      const cue = TEXT_CUES[message.cue] ? message.cue : SIGNAL_TEXT_KEYS[message.cue];
+      return cue && TEXT_CUES[cue] ? { address: `/signal/text/${cue}`, args: [1] } : null;
+    }
     default:
       return null;
   }
