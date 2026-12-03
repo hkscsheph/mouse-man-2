@@ -107,8 +107,8 @@ const visibleRegistrationIds = [];
 let registrationSyncing = false;
 let registrationSyncFailed = false;
 let registrationHudVisible = true;
-let printerMode = false;
 let printerReachable = null;
+const registrationQrUrls = new Map();
 const urlParams = new URLSearchParams(location.search);
 const mode = !urlParams.has('m') && urlParams.get('mode') === 'random' ? 'random' : 'default';
 const registrationMode = !urlParams.has('m') && urlParams.get('mode') === 'reg';
@@ -276,7 +276,7 @@ function updateRegistrationControls(face = latestFace) {
 
 function showPrinterStatus() {
   if (!registrationPrinter) return;
-  registrationPrinter.textContent = printerStatusText(printerMode, printerReachable);
+  registrationPrinter.textContent = printerStatusText(printerReachable);
 }
 
 let printerStatusTask = null;
@@ -506,6 +506,7 @@ async function registerParticipant() {
       return;
     }
     registeredMouseIds.push(id);
+    registrationQrUrls.set(id, qrUrl);
     sharedRegistrationRecords.delete(id);
     registrationCards.prepend(card);
     registrationCount.textContent = `${registrationPhoto.count} participant${registrationPhoto.count === 1 ? '' : 's'} registered`;
@@ -537,19 +538,6 @@ async function registerParticipant() {
     } else {
       registrationMessage = '';
     }
-    if (printerMode && printerReachable) {
-      void printRegistrationSlip(qrUrl).then(() => {
-        printerReachable = true;
-        showPrinterStatus();
-      }).catch((error) => {
-        console.error(error);
-        printerReachable = false;
-        showPrinterStatus();
-        if (registrationBusy) return;
-        registrationMessage = 'Registered, but printing failed.';
-        updateRegistrationControls(latestFace);
-      });
-    }
     await showShareForActor(null);
     updateRegistrationControls(null);
   } catch (error) {
@@ -559,6 +547,41 @@ async function registerParticipant() {
     registrationBusy = false;
     updateRegistrationControls(latestFace);
     void syncRegistrationAppearance();
+  }
+}
+
+function registrationQrFor(id) {
+  const saved = registrationQrUrls.get(id);
+  if (saved) return saved;
+  const fur = sharedRegistrationRecords.get(id)?.snapshot?.traits?.fur;
+  return shareUrlForId(id, fur);
+}
+
+let printingRegistration = false;
+
+async function printLastRegistration() {
+  if (!registrationMode || printingRegistration) return;
+  const id = registeredMouseIds[registeredMouseIds.length - 1];
+  if (!id) {
+    registrationMessage = 'There is no registered participant to print.';
+    updateRegistrationControls(latestFace);
+    return;
+  }
+  printingRegistration = true;
+  registrationMessage = 'Printing the last participant…';
+  updateRegistrationControls(latestFace);
+  try {
+    await printRegistrationSlip(registrationQrFor(id));
+    printerReachable = true;
+    registrationMessage = 'Printed the last participant.';
+  } catch (error) {
+    console.error(error);
+    printerReachable = false;
+    registrationMessage = 'Printing failed.';
+  } finally {
+    printingRegistration = false;
+    showPrinterStatus();
+    updateRegistrationControls(latestFace);
   }
 }
 
@@ -582,6 +605,7 @@ async function undoLastRegistration() {
   try {
     await deleteTransferRecord(id);
     registeredMouseIds.pop();
+    registrationQrUrls.delete(id);
     sharedRegistrationRecords.delete(id);
     const visibleIndex = visibleRegistrationIds.indexOf(id);
     if (visibleIndex >= 0) visibleRegistrationIds.splice(visibleIndex, 1);
@@ -627,6 +651,7 @@ async function clearAllRegisteredMice() {
   try {
     const cleared = await clearTransferRecords();
     registeredMouseIds.length = 0;
+    registrationQrUrls.clear();
     sharedRegistrationRecords.clear();
     visibleRegistrationIds.length = 0;
     registrationPhoto.clearPortraits();
@@ -1136,10 +1161,7 @@ window.addEventListener('keydown', (event) => {
   }
   if (registrationMode && event.key.toLowerCase() === 'p') {
     event.preventDefault();
-    printerMode = !printerMode;
-    registrationMessage = '';
-    showPrinterStatus();
-    updateRegistrationControls();
+    void printLastRegistration();
     return;
   }
   if (registrationMode && (event.key === 't' || event.key === 'T')) {

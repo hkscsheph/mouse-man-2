@@ -5,10 +5,10 @@ import jsQR from 'jsqr';
 import { printerStatusText } from '../src/registration-print.js';
 import { formatRegistrationStamp, qrGrid, slipJob } from '../src/registration-slip.js';
 
-test('printer status names the toggle and the link', () => {
-  assert.equal(printerStatusText(true, null), 'Printer on. Checking…');
-  assert.equal(printerStatusText(true, true), 'Printer on. Connected.');
-  assert.equal(printerStatusText(false, false), 'Printer off. Not connected.');
+test('printer status names the link', () => {
+  assert.equal(printerStatusText(null), 'Checking printer…');
+  assert.equal(printerStatusText(true), 'Printer connected.');
+  assert.equal(printerStatusText(false), 'Printer not connected.');
 });
 
 test('stamp is 竄 plus local yyyymmdd hhMM plus a cat', () => {

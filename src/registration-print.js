@@ -64,9 +64,9 @@ function emojiLineBits() {
   });
 }
 
-export function printerStatusText(modeOn, reachable) {
-  const link = reachable == null ? 'Checking…' : reachable ? 'Connected.' : 'Not connected.';
-  return `Printer ${modeOn ? 'on' : 'off'}. ${link}`;
+export function printerStatusText(reachable) {
+  if (reachable == null) return 'Checking printer…';
+  return reachable ? 'Printer connected.' : 'Printer not connected.';
 }
 
 export async function printRegistrationSlip(qrText, date = new Date()) {
