@@ -431,13 +431,12 @@ function buildShared() {
   return shared;
 }
 
-// The eyelid crease and glasses rim are the darkest part of a human eye patch.
-// On the model that band crushes to a black shade. Pull it up toward the lid
-// and leave a true pupil (near black) and the bright sclera alone.
+// Only the darkest crease is lifted, and only a little. The iris and sclera stay
+// put so the eyeball remains visible instead of blending into the lid.
 const EYE_SHADE_MIN = 28;
-const EYE_SHADE_MAX = 148;
-const EYE_SHADE_TARGET = 156;
-const EYE_SHADE_STRENGTH = 0.82;
+const EYE_SHADE_MAX = 72;
+const EYE_SHADE_TARGET = 96;
+const EYE_SHADE_STRENGTH = 0.35;
 
 const EYE_CONTRAST_MID = 118;
 let eyeDisplayContrast = 1;
@@ -505,6 +504,44 @@ function bleedEyeFringe(data, width, height) {
   }
 }
 
+function eyeLuma(r, g, b) {
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Contrast and lift chosen from this eye photo so the iris stays between the crease and the lid. */
+export function eyeAutotune(data) {
+  const samples = [];
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 8) continue;
+    samples.push(eyeLuma(data[i], data[i + 1], data[i + 2]));
+  }
+  if (samples.length < 8) return { gain: 1, pivot: 118, lift: 0 };
+  samples.sort((a, b) => a - b);
+  const at = (portion) => samples[Math.min(samples.length - 1, Math.floor(samples.length * portion))];
+  const shadow = at(0.1);
+  const iris = at(0.5);
+  const lid = at(0.9);
+  const spread = Math.max(12, lid - shadow);
+  // A modest spread keeps the eyeball readable on the small face plane.
+  const gain = Math.min(1.12, Math.max(0.7, 84 / spread));
+  const lift = iris < 96 ? (96 - iris) * 0.45 : 0;
+  return { gain, pivot: iris, lift };
+}
+
+export function autotuneEyePixels(data, width, height) {
+  const { gain, pivot, lift } = eyeAutotune(data);
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 8) continue;
+    const luma = eyeLuma(data[i], data[i + 1], data[i + 2]);
+    const shade = luma < pivot && lift > 0 ? lift * (1 - luma / Math.max(pivot, 1)) : 0;
+    for (let channel = 0; channel < 3; channel += 1) {
+      const stretched = (data[i + channel] - pivot) * gain + pivot + shade;
+      data[i + channel] = Math.min(255, Math.max(0, stretched));
+    }
+  }
+  if (width > 0 && height > 0) bleedEyeFringe(data, width, height);
+}
+
 function paintEyeShade(source, canvas) {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx?.drawImage || !ctx.getImageData || !ctx.putImageData) return false;
@@ -518,12 +555,7 @@ function paintEyeShade(source, canvas) {
   } catch {
     return false;
   }
-  if (eyeDisplayContrast > 1) {
-    contrastEyePixels(image.data, eyeDisplayContrast);
-    bleedEyeFringe(image.data, canvas.width, canvas.height);
-  } else {
-    liftEyeShadePixels(image.data, canvas.width, canvas.height);
-  }
+  autotuneEyePixels(image.data, canvas.width, canvas.height);
   ctx.putImageData(image, 0, 0);
   canvas.aspect = source.aspect;
   return true;

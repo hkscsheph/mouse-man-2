@@ -39,7 +39,6 @@ const photo = createStagePhoto(photoCanvas, {
   idle: true,
   showBackdrop: false,
   showTeacher: true,
-  eyeContrast: 1.7,
 });
 const card = document.createElement('div');
 card.id = 'transfer-card';
