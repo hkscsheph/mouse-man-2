@@ -431,12 +431,126 @@ function buildShared() {
   return shared;
 }
 
-function faceMaterial(canvas) {
-  const tex = new THREE.CanvasTexture(canvas);
+// The eyelid crease and glasses rim are the darkest part of a human eye patch.
+// On the model that band crushes to a black shade. Pull it up toward the lid
+// and leave a true pupil (near black) and the bright sclera alone.
+const EYE_SHADE_MIN = 28;
+const EYE_SHADE_MAX = 148;
+const EYE_SHADE_TARGET = 156;
+const EYE_SHADE_STRENGTH = 0.82;
+
+const EYE_CONTRAST_MID = 118;
+let eyeDisplayContrast = 1;
+
+export function contrastEyePixels(data, contrast) {
+  const gain = Number(contrast) || 1;
+  if (gain === 1) return;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 8) continue;
+    for (let channel = 0; channel < 3; channel += 1) {
+      const stretched = (data[i + channel] - EYE_CONTRAST_MID) * gain + EYE_CONTRAST_MID;
+      data[i + channel] = Math.min(255, Math.max(0, stretched));
+    }
+  }
+}
+
+export function liftEyeShadePixels(data, width, height) {
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 8) continue;
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    if (luma <= EYE_SHADE_MIN || luma >= EYE_SHADE_MAX) continue;
+    const lifted = luma + (EYE_SHADE_TARGET - luma) * EYE_SHADE_STRENGTH;
+    const scale = lifted / luma;
+    data[i] = Math.min(255, r * scale);
+    data[i + 1] = Math.min(255, g * scale);
+    data[i + 2] = Math.min(255, b * scale);
+  }
+  if (width > 0 && height > 0) bleedEyeFringe(data, width, height);
+}
+
+// Filtered transparent texels are black. Spread the eye color into that fringe
+// so the 3D sample does not pick up a dark rim.
+function bleedEyeFringe(data, width, height) {
+  const src = new Uint8ClampedArray(data);
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (let pass = 0; pass < 8; pass += 1) {
+    src.set(data);
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const i = (y * width + x) * 4;
+        if (src[i + 3] >= 230) continue;
+        let best = -1;
+        let bestA = src[i + 3];
+        for (const [dx, dy] of dirs) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+          const j = (ny * width + nx) * 4;
+          if (src[j + 3] > bestA) {
+            bestA = src[j + 3];
+            best = j;
+          }
+        }
+        if (best >= 0) {
+          data[i] = src[best];
+          data[i + 1] = src[best + 1];
+          data[i + 2] = src[best + 2];
+        }
+      }
+    }
+  }
+}
+
+function paintEyeShade(source, canvas) {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx?.drawImage || !ctx.getImageData || !ctx.putImageData) return false;
+  if (canvas.width !== (source.width || canvas.width)) canvas.width = source.width || canvas.width;
+  if (canvas.height !== (source.height || canvas.height)) canvas.height = source.height || canvas.height;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+  let image;
+  try {
+    image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  } catch {
+    return false;
+  }
+  if (eyeDisplayContrast > 1) {
+    contrastEyePixels(image.data, eyeDisplayContrast);
+    bleedEyeFringe(image.data, canvas.width, canvas.height);
+  } else {
+    liftEyeShadePixels(image.data, canvas.width, canvas.height);
+  }
+  ctx.putImageData(image, 0, 0);
+  canvas.aspect = source.aspect;
+  return true;
+}
+
+function eyeShadeCanvas(source) {
+  const canvas = document.createElement('canvas');
+  canvas.width = source.width || 192;
+  canvas.height = source.height || 192;
+  canvas.aspect = source.aspect;
+  return paintEyeShade(source, canvas) ? canvas : source;
+}
+
+function textureForFace(canvas, key) {
+  const shaded = EYE_PATCHES.has(key) ? eyeShadeCanvas(canvas) : canvas;
+  const tex = new THREE.CanvasTexture(shaded);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
-  return new THREE.MeshBasicMaterial({
-    map: tex,
+  if (shaded !== canvas) {
+    tex.userData.eyeSource = canvas;
+    tex.userData.eyeDisplay = shaded;
+  }
+  return tex;
+}
+
+function faceMaterial(canvas, key) {
+  const material = new THREE.MeshBasicMaterial({
+    map: textureForFace(canvas, key),
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
@@ -444,6 +558,8 @@ function faceMaterial(canvas) {
     polygonOffsetFactor: -4,
     polygonOffsetUnits: -4,
   });
+  if (EYE_PATCHES.has(key)) material.toneMapped = false;
+  return material;
 }
 
 function rand(min, max) {
@@ -785,7 +901,7 @@ function addFacePlane(parent, canvas, key, position, height, maxWidth, order, ow
   const isCurved = CURVED_PATCHES.has(key);
   const geometry = isCurved ? shared.plane.clone() : shared.plane;
   if (isCurved) ownGeometries.push(geometry);
-  const mesh = new THREE.Mesh(geometry, faceMaterial(canvas));
+  const mesh = new THREE.Mesh(geometry, faceMaterial(canvas, key));
   mesh.position.copy(position);
   mesh.userData.isFace = true;
   mesh.userData.key = key;
@@ -1320,12 +1436,19 @@ export function createMouse(canvases, options = {}) {
   ];
   addWhiskers(head, mats, traits, ownGeometries);
 
-  const planes = {
-    leftEye: addFacePlane(head, canvases.leftEye, 'leftEye', new THREE.Vector3(-0.15, 0.08, 0.47), 0.22, 0.28, 1, ownGeometries),
-    rightEye: addFacePlane(head, canvases.rightEye, 'rightEye', new THREE.Vector3(0.15, 0.08, 0.47), 0.22, 0.28, 1, ownGeometries),
-    mouth: addFacePlane(head, canvases.mouth, 'mouth', new THREE.Vector3(0, -0.3, 0.42), 0.15, 0.34, 2, ownGeometries),
-    nose: addFacePlane(head, canvases.nose, 'nose', new THREE.Vector3(0, -0.15, 0.6), 0.12, 0.16, 3, ownGeometries, snoutSurface),
-  };
+  const previousEyeContrast = eyeDisplayContrast;
+  eyeDisplayContrast = Math.max(1, Number(options.eyeContrast) || 1);
+  let planes;
+  try {
+    planes = {
+      leftEye: addFacePlane(head, canvases.leftEye, 'leftEye', new THREE.Vector3(-0.15, 0.08, 0.47), 0.22, 0.28, 1, ownGeometries),
+      rightEye: addFacePlane(head, canvases.rightEye, 'rightEye', new THREE.Vector3(0.15, 0.08, 0.47), 0.22, 0.28, 1, ownGeometries),
+      mouth: addFacePlane(head, canvases.mouth, 'mouth', new THREE.Vector3(0, -0.3, 0.42), 0.15, 0.34, 2, ownGeometries),
+      nose: addFacePlane(head, canvases.nose, 'nose', new THREE.Vector3(0, -0.15, 0.6), 0.12, 0.16, 3, ownGeometries, snoutSurface),
+    };
+  } finally {
+    eyeDisplayContrast = previousEyeContrast;
+  }
   root.userData.planes = planes;
   if (options.faceSettings) {
     const faceSettings = {
@@ -1385,11 +1508,10 @@ export function retargetFace(mouse, canvases, { copy }) {
       ctx.drawImage(source, 0, 0);
       canvas.aspect = source.aspect;
     }
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.needsUpdate = true;
+    const tex = textureForFace(canvas, key);
     const previous = plane.material.map;
     plane.material.map = tex;
+    if (EYE_PATCHES.has(key)) plane.material.toneMapped = false;
     plane.material.needsUpdate = true;
     if (previous) previous.dispose();
     plane.userData.aspect = canvas.aspect || 1.2;
@@ -1405,11 +1527,10 @@ export function bindLiveFeatures(mouse, patches, keys = ['leftEye', 'rightEye', 
     const plane = mouse.userData.planes[key];
     const source = patches?.[key];
     if (!plane || !source) continue;
-    const tex = new THREE.CanvasTexture(source);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.needsUpdate = true;
+    const tex = textureForFace(source, key);
     const previous = plane.material.map;
     plane.material.map = tex;
+    if (EYE_PATCHES.has(key)) plane.material.toneMapped = false;
     plane.material.needsUpdate = true;
     if (previous) previous.dispose();
     plane.userData.aspect = source.aspect || plane.userData.aspect || 1.2;
@@ -1426,7 +1547,9 @@ export function refreshLiveFace(mouse) {
     const plane = mouse.userData.planes[key];
     const canvas = canvases[key];
     if (!plane || !canvas) continue;
-    if (plane.material.map) plane.material.map.needsUpdate = true;
+    const display = plane.material.map?.userData?.eyeDisplay;
+    if (display && paintEyeShade(canvas, display)) plane.material.map.needsUpdate = true;
+    else if (plane.material.map) plane.material.map.needsUpdate = true;
     plane.userData.aspect = canvas.aspect || plane.userData.aspect || 1.2;
     fitPlane(plane, plane.userData.aspect, false);
   }

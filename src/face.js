@@ -166,7 +166,7 @@ function convexHull(points) {
   return lower.concat(upper);
 }
 
-function paintPatch(target, points, expand, roll = 0) {
+function paintPatch(target, points, expand, roll = 0, warm = true) {
   const width = mirror.width;
   const height = mirror.height;
   if (!width || !height || points.length < 3) return;
@@ -221,11 +221,13 @@ function paintPatch(target, points, expand, roll = 0) {
   ctx.translate(-cx, -cy);
   ctx.drawImage(mirror, 0, 0);
   ctx.restore();
-  ctx.save();
-  ctx.globalCompositeOperation = 'soft-light';
-  ctx.fillStyle = 'rgba(255, 148, 64, 0.28)';
-  ctx.fillRect(0, 0, PATCH, PATCH);
-  ctx.restore();
+  if (warm) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'soft-light';
+    ctx.fillStyle = 'rgba(255, 148, 64, 0.28)';
+    ctx.fillRect(0, 0, PATCH, PATCH);
+    ctx.restore();
+  }
 
   maskCtx.clearRect(0, 0, PATCH, PATCH);
   maskCtx.fillStyle = '#fff';
@@ -257,8 +259,8 @@ function paintAll(lm, roll) {
   };
   const expand = { leftEye: 1.18, rightEye: 1.18, nose: 1.42, mouth: 1.22 };
   for (const key of ['leftEye', 'rightEye', 'nose', 'mouth']) {
-    const patchRoll = key === 'leftEye' || key === 'rightEye' ? roll : 0;
-    paintPatch(patches[key], gather(lm, indices[key], brows[key]), expand[key], patchRoll);
+    const isEye = key === 'leftEye' || key === 'rightEye';
+    paintPatch(patches[key], gather(lm, indices[key], brows[key]), expand[key], isEye ? roll : 0, !isEye);
   }
 }
 

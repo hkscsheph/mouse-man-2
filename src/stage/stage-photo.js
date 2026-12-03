@@ -438,6 +438,7 @@ export function createStagePhoto(canvas, {
   pinStandBottom = false,
   showBackdrop = true,
   showTeacher = false,
+  eyeContrast = 1,
   getFps,
 } = {}) {
   const shouldAnimateFrame = createFrameRateLimiter(getFps);
@@ -713,6 +714,7 @@ export function createStagePhoto(canvas, {
       partTuning,
       id,
       staticFace: true,
+      eyeContrast,
       switchableUniformColor: stageUniformColor(slot),
     });
     if (!badgeTexture) {

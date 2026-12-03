@@ -35,7 +35,12 @@ status.setAttribute('role', 'status');
 status.textContent = 'Waiting for the shared folder…';
 document.body.appendChild(status);
 
-const photo = createStagePhoto(photoCanvas, { idle: true, showBackdrop: false, showTeacher: true });
+const photo = createStagePhoto(photoCanvas, {
+  idle: true,
+  showBackdrop: false,
+  showTeacher: true,
+  eyeContrast: 1.7,
+});
 const card = document.createElement('div');
 card.id = 'transfer-card';
 card.hidden = true;

@@ -111,7 +111,7 @@ export function captureFaceCanvases(mouse) {
   for (const key of PATCH_KEYS) {
     const plane = mouse.userData.planes[key];
     const map = plane?.material?.map;
-    const source = map?.image || mouse.userData.liveCanvases?.[key];
+    const source = map?.userData?.eyeSource || mouse.userData.liveCanvases?.[key] || map?.image;
     if (!source) continue;
     patches[key] = cloneCanvas(source);
   }
@@ -124,7 +124,7 @@ export function snapshotFromMouse(mouse, { id, featureScale, nostrilScale, eyePo
   for (const key of PATCH_KEYS) {
     const plane = mouse.userData.planes[key];
     const map = plane?.material?.map;
-    const source = sources?.[key] || map?.image || mouse.userData.liveCanvases?.[key];
+    const source = sources?.[key] || map?.userData?.eyeSource || mouse.userData.liveCanvases?.[key] || map?.image;
     if (!source) continue;
     patches[key] = canvasToPng(source);
   }
