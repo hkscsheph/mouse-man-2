@@ -308,6 +308,10 @@ body.signal-mode #share {
   background: #1f8f4a;
 }
 
+#signal-pending-legend span[data-eaten="true"]::before {
+  background: #8d3b32;
+}
+
 #signal-pending-list {
   display: flex;
   flex-direction: column;
@@ -335,6 +339,11 @@ body.signal-mode #share {
 
 #signal-root #signal-pending-list button[data-scanned="true"] {
   background: #1f8f4a;
+  color: #f5e9cd;
+}
+
+#signal-root #signal-pending-list button[data-eaten="true"] {
+  background: #8d3b32;
   color: #f5e9cd;
 }
 

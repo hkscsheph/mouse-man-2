@@ -138,6 +138,7 @@ function updateCount() {
 
 const admittedIds = new Set();
 const activeScannedIds = new Set();
+const eatenIds = new Set();
 
 function publishStageProgress(event) {
   stageSignals.send({
@@ -145,6 +146,7 @@ function publishStageProgress(event) {
     in: activeScannedIds.size,
     remaining: photo.listIds().length,
     scanned: [...admittedIds],
+    eaten: [...eatenIds],
     event,
   });
 }
@@ -385,6 +387,7 @@ async function eatOne(message) {
     return false;
   }
   activeScannedIds.delete(targetId);
+  eatenIds.add(targetId);
   publishStageProgress('eaten');
   setStatus(`Cat ate ${targetId}.`);
   return true;
@@ -431,6 +434,7 @@ function restartStage() {
   photo.clearRoster();
   admittedIds.clear();
   activeScannedIds.clear();
+  eatenIds.clear();
   catScratchOverlay?.remove();
   catScratchOverlay = null;
   updateCount();

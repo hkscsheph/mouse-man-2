@@ -38,7 +38,7 @@ root.innerHTML = `
   </section>
   <section id="signal-pending" aria-labelledby="signal-pending-heading">
     <h2 id="signal-pending-heading">Class photo</h2>
-    <p id="signal-pending-legend"><span data-scanned="false">Not scanned</span><span data-scanned="true">Scanned</span></p>
+    <p id="signal-pending-legend"><span data-scanned="false">Not scanned</span><span data-scanned="true">Scanned</span><span data-eaten="true">Eaten</span></p>
     <p id="signal-pending-empty">Loading…</p>
     <ul id="signal-pending-list"></ul>
   </section>
@@ -138,6 +138,7 @@ const URL_KEY = 'signal-camera-url';
 let registeredCount = 0;
 let registeredIds = [];
 const scannedIds = new Set();
+const eatenIds = new Set();
 let stageInCount = 0;
 let runStartedAt = 0;
 let runDurationMs = 0;
@@ -170,16 +171,18 @@ function renderPendingMice() {
     item.className = 'signal-pending-row';
     for (const [column, id] of row.entries()) {
       if (!id) continue;
-      const scanned = scannedIds.has(id);
+      const eaten = eatenIds.has(id);
+      const scanned = !eaten && scannedIds.has(id);
       const label = registrationMinuteSecond(id);
       const button = document.createElement('button');
       button.type = 'button';
       button.dataset.mouseId = id;
       button.dataset.scanned = scanned ? 'true' : 'false';
+      button.dataset.eaten = eaten ? 'true' : 'false';
       button.style.gridColumn = String(column + 1);
       button.textContent = label;
       button.title = id;
-      button.setAttribute('aria-label', `${label}, ${scanned ? 'scanned' : 'not scanned'}`);
+      button.setAttribute('aria-label', `${label}, ${eaten ? 'eaten' : scanned ? 'scanned' : 'not scanned'}`);
       item.append(button);
     }
     return item;
@@ -306,6 +309,7 @@ function pauseShowTimer() {
   firstDemoCueSent = false;
   clearSubjectTextTimers();
   scannedIds.clear();
+  eatenIds.clear();
   renderPendingMice();
   updateRunMetrics();
   const startButton = runForm.querySelector('button[type="submit"]');
@@ -372,13 +376,22 @@ const signals = connectStageSignals({
   onMessage(message) {
     if (message.type === 'station') updateStation(message.station, message.connected);
     if (message.type === 'stageProgress') {
+      let chipsChanged = false;
       if (Array.isArray(message.scanned)) {
         scannedIds.clear();
         for (const id of message.scanned) {
           if (typeof id === 'string' && id) scannedIds.add(id);
         }
-        renderPendingMice();
+        chipsChanged = true;
       }
+      if (Array.isArray(message.eaten)) {
+        eatenIds.clear();
+        for (const id of message.eaten) {
+          if (typeof id === 'string' && id) eatenIds.add(id);
+        }
+        chipsChanged = true;
+      }
+      if (chipsChanged) renderPendingMice();
       const previousInCount = stageInCount;
       stageInCount = message.in;
       if (message.event === 'eaten') {
