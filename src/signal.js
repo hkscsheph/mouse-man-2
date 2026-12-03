@@ -4,6 +4,8 @@ import { connectStageSignals } from './stage/stage-ws.js';
 import { classPhotoChipRows, registrationMinuteSecond } from './class-photo-slots.js';
 import { listTransferRecords } from './transfer-folder.js';
 
+const DEFAULT_SHOW_MINUTES = 13;
+
 document.title = 'Stage Signals';
 document.body.classList.add('signal-mode');
 
@@ -22,7 +24,7 @@ root.innerHTML = `
   <form id="signal-run-form">
     <label for="signal-duration">Expected duration</label>
     <div class="signal-duration-control">
-      <input id="signal-duration" type="number" min="1" step="any" value="18" inputmode="decimal">
+      <input id="signal-duration" type="number" min="1" step="any" value="${DEFAULT_SHOW_MINUTES}" inputmode="decimal">
       <span aria-hidden="true">min</span>
     </div>
     <button type="submit">START! ▶️ (Enter)</button>
@@ -250,7 +252,7 @@ function updateRunMetrics(now = Date.now()) {
 async function startShowTimer() {
   if (showTimerStarting) return;
   const rawMinutes = durationInput.value.trim();
-  const minutes = Number(rawMinutes || durationInput.placeholder || 18);
+  const minutes = Number(rawMinutes || durationInput.placeholder || DEFAULT_SHOW_MINUTES);
   if (!Number.isFinite(minutes) || minutes <= 0) {
     durationInput.setCustomValidity('Enter a duration greater than zero minutes.');
     durationInput.reportValidity();
