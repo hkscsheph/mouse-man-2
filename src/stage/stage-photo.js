@@ -439,6 +439,7 @@ export function createStagePhoto(canvas, {
   showBackdrop = true,
   showTeacher = false,
   eyeContrast = 1,
+  rawFaceColor = false,
   getFps,
 } = {}) {
   const shouldAnimateFrame = createFrameRateLimiter(getFps);
@@ -715,6 +716,7 @@ export function createStagePhoto(canvas, {
       id,
       staticFace: true,
       eyeContrast,
+      rawFaceColor,
       switchableUniformColor: stageUniformColor(slot),
     });
     if (!badgeTexture) {
@@ -722,7 +724,7 @@ export function createStagePhoto(canvas, {
       badgeTexture.addEventListener('load', frame);
     }
     setMouseUniform(mesh, uniformEnabled);
-    brightenFacialParts(mesh);
+    if (!rawFaceColor) brightenFacialParts(mesh);
     const enter = options.enter === true;
     const pose = slotPose(slot, rowRise, showTeacher);
     mesh.position.set(pose.x, standY(pose), pose.z);
