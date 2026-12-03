@@ -616,7 +616,7 @@ async function clearAllRegisteredMice() {
     updateRegistrationControls(latestFace);
     return;
   }
-  if (!window.confirm('Delete all mouse files in the transfer folder? This cannot be undone.')) return;
+  if (!window.confirm('Back up the transfer folder, then delete all mouse files in it?')) return;
 
   registrationBusy = true;
   registrationMessage = 'Capturing screenshots before clearing mice…';
@@ -625,7 +625,7 @@ async function clearAllRegisteredMice() {
   registrationMessage = 'Clearing saved mice…';
   updateRegistrationControls(latestFace);
   try {
-    await clearTransferRecords();
+    const cleared = await clearTransferRecords();
     registeredMouseIds.length = 0;
     sharedRegistrationRecords.clear();
     visibleRegistrationIds.length = 0;
@@ -638,7 +638,9 @@ async function clearAllRegisteredMice() {
     latestFace = null;
     clearShareQuery();
     await showShareForActor(null);
-    registrationMessage = 'Cleared all mouse files in the transfer folder.';
+    registrationMessage = cleared.backup
+      ? `Backed up the transfer folder to ${cleared.backup}, then cleared it.`
+      : 'Cleared all mouse files in the transfer folder.';
   } catch (error) {
     console.error(error);
     registrationMessage = 'Could not clear the saved mice.';

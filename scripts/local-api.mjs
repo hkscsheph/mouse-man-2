@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import net from 'node:net';
 import { basename, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { removeStoredMice } from '../src/local-transfer-store.js';
+import { duplicateTransferFolder, removeStoredMice } from '../src/local-transfer-store.js';
 
 const ffmpegPath = createRequire(import.meta.url)('ffmpeg-static');
 const legacyMouseStore = resolve(fileURLToPath(new URL('..', import.meta.url)), '.dev-data', 'mice');
@@ -331,12 +331,13 @@ async function localTransferApi(req, res) {
       return;
     }
     try {
+      const backup = id ? null : await duplicateTransferFolder(localTransferStore);
       const removed = await removeStoredMice(stores, id);
       if (id && !removed.has(id.toLowerCase())) {
         sendJson(res, 404, { error: 'not found' });
         return;
       }
-      sendJson(res, 200, id ? { id } : { deleted: removed.size });
+      sendJson(res, 200, id ? { id } : { deleted: removed.size, backup });
     } catch (error) {
       console.error('local transfer delete failed', error);
       sendJson(res, 500, { error: 'storage delete failed' });
