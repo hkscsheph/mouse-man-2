@@ -61,7 +61,10 @@ export function isStageSignal(message) {
       && Number.isInteger(message.remaining) && message.remaining >= 0
       && ['sync', 'admitted', 'eaten', 'reset'].includes(message.event);
   }
-  if (message.type === 'text') return /^[0-9]$/.test(String(message.cue ?? ''));
+  if (message.type === 'text') {
+    const cue = String(message.cue ?? '').toLowerCase();
+    return /^[0-9]$/.test(cue) || ['mmpa', 'msa', 'ess', 'dvc', 'fda'].includes(cue);
+  }
   if (message.type === 'prop') return PROP_KINDS.has(message.kind);
   if (message.type === 'spriteScale') return Number.isFinite(Number(message.delta)) && Number(message.delta) !== 0;
   if (message.type === 'camera') return Array.isArray(message.move);

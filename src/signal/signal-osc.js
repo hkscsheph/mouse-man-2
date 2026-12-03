@@ -8,11 +8,11 @@ export const SIGNAL_OSC_WS_PORT = 9021;
 export const STATION_NAMES = ['DVC', 'ESS', 'FDA', 'MMPA', 'MSA'];
 
 const TEXT_CUES = {
-  1: '表演藝術',
-  2: '音樂與聲音藝術',
-  3: '空間研習',
-  4: '設計與視覺傳意',
-  5: '電影與錄像',
+  mmpa: '表演藝術',
+  msa: '音樂與聲音藝術',
+  ess: '空間研習',
+  dvc: '設計與視覺傳意',
+  fda: '電影與錄像',
 };
 
 const PROP_LABELS = {
@@ -84,7 +84,11 @@ export const SIGNAL_OSC_ROUTES = [
   ['/signal/ipcam', 'IP camera. A string sets the address'],
   ['/signal/admit', 'Admit the QR or mouse id string'],
   ['/signal/hud', 'Stage HUD'],
-  ['/signal/text', 'Subject text. Send 1, 2, 3, 4, or 5'],
+  ['/signal/text/mmpa', '表演藝術 / Performing Arts'],
+  ['/signal/text/msa', '音樂與聲音藝術 / Music & Sonic Arts'],
+  ['/signal/text/ess', '空間研習 / Spatial Studies'],
+  ['/signal/text/dvc', '設計與視覺傳意 / Design and Visual Communication'],
+  ['/signal/text/fda', '電影與錄像 / Film and Video Arts'],
 ];
 
 /** Button presses are followed by 0 so the next press is a new edge. */
@@ -134,7 +138,7 @@ export function stageSignalToOsc(message) {
     case 'hud':
       return { address: '/signal/hud', args: [1] };
     case 'text':
-      return TEXT_CUES[message.cue] ? { address: '/signal/text', args: [Number(message.cue)] } : null;
+      return TEXT_CUES[message.cue] ? { address: `/signal/text/${message.cue}`, args: [1] } : null;
     default:
       return null;
   }
@@ -241,18 +245,6 @@ function textArg(args) {
   return text ? text.trim() : '';
 }
 
-function textCueArg(args) {
-  for (const value of args) {
-    const cue = typeof value === 'number' && Number.isFinite(value)
-      ? String(value)
-      : typeof value === 'string'
-        ? value.trim()
-        : '';
-    if (TEXT_CUES[cue]) return cue;
-  }
-  return null;
-}
-
 function numberArg(args) {
   const value = args.find((item) => typeof item === 'number' && Number.isFinite(item));
   return value === undefined ? null : value;
@@ -264,7 +256,10 @@ export function signalActionFromOsc(address, args = []) {
   const values = Array.isArray(args) ? args : [args];
   const [head, tail] = parts;
 
-  if (head === 'text') return signalControl('text', textCueArg(values));
+  if (head === 'text') {
+    if (!TEXT_CUES[tail] || isRelease(values)) return null;
+    return signalControl('text', tail);
+  }
   if (head === 'camera' && tail === 'move') {
     const move = values.slice(0, 3).map((value) => Number(value));
     return signalControl('camera-move', move);

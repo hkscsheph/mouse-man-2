@@ -95,13 +95,13 @@ test('maps each signal option onto the same stage message as its button', () => 
   assert.equal(signalActionFromOsc('/signal/ipcam', [0]), null);
   assert.deepEqual(signalActionFromOsc('/signal/admit', ['mouse-42']).payload, { type: 'admit', raw: 'mouse-42' });
   assert.equal(signalActionFromOsc('/signal/admit', [1]), null);
-  assert.deepEqual(signalActionFromOsc('/signal/text', [1]).payload, { type: 'text', cue: '1' });
-  assert.equal(signalActionFromOsc('/signal/text', [1]).label, '表演藝術');
-  assert.deepEqual(signalActionFromOsc('/signal/text', [5]).payload, { type: 'text', cue: '5' });
-  assert.equal(signalActionFromOsc('/signal/text', [5]).label, '電影與錄像');
-  assert.equal(signalActionFromOsc('/signal/text', [0]), null);
-  assert.equal(signalActionFromOsc('/signal/text', [6]), null);
-  assert.deepEqual(stageSignalToOsc({ type: 'text', cue: '4' }), { address: '/signal/text', args: [4] });
+  assert.deepEqual(signalActionFromOsc('/signal/text/mmpa', [1]).payload, { type: 'text', cue: 'mmpa' });
+  assert.equal(signalActionFromOsc('/signal/text/mmpa', [1]).label, '表演藝術');
+  assert.deepEqual(signalActionFromOsc('/signal/text/fda').payload, { type: 'text', cue: 'fda' });
+  assert.equal(signalActionFromOsc('/signal/text/fda').label, '電影與錄像');
+  assert.equal(signalActionFromOsc('/signal/text/mmpa', [0]), null);
+  assert.equal(signalActionFromOsc('/signal/text', [1]), null);
+  assert.deepEqual(stageSignalToOsc({ type: 'text', cue: 'dvc' }), { address: '/signal/text/dvc', args: [1] });
   assert.deepEqual(firstScanTextTimes(), [
     { cue: '6', delayMs: 60000 },
     { cue: '7', delayMs: 120000 },
