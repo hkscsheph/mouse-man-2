@@ -10,7 +10,7 @@ import { networkInterfaces } from 'node:os';
 import { WebSocketServer, WebSocket } from 'ws';
 import { decodeOscPacket } from '../src/signal/osc-decode.js';
 import { encodeOscMessage } from '../src/signal/osc-encode.js';
-import { SIGNAL_OSC_UDP_PORT, SIGNAL_OSC_WS_PORT, STATION_NAMES, stageSignalOscPackets } from '../src/signal/signal-osc.js';
+import { claimEatSlot, SIGNAL_OSC_UDP_PORT, SIGNAL_OSC_WS_PORT, STATION_NAMES, stageSignalOscPackets } from '../src/signal/signal-osc.js';
 
 const OSC_PORT = Number(process.env.STAGE_OSC_PORT || SIGNAL_OSC_UDP_PORT);
 const WS_PORT = Number(process.env.STAGE_OSC_WS_PORT || SIGNAL_OSC_WS_PORT);
@@ -55,6 +55,7 @@ function sendOsc(address, args) {
   });
 }
 const stationClients = new Map(STATION_NAMES.map((station) => [station, new Set()]));
+const eatSlots = new Set();
 
 function stationStatus() {
   return {
@@ -97,6 +98,8 @@ wss.on('connection', (socket) => {
       return;
     }
     if (message.type === 'stationStatus') return;
+    if (message.type === 'restartAll' || message.type === 'clearScans') eatSlots.clear();
+    if (!claimEatSlot(eatSlots, message)) return;
     for (const oscMessage of stageSignalOscPackets(message)) {
       sendOsc(oscMessage.address, oscMessage.args);
     }

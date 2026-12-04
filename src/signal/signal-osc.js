@@ -58,12 +58,12 @@ const CAMERA_VECTORS = Object.fromEntries(
 export const FIRST_SCAN_TEXT_CUES = ['6', '7', '8', '9', '0'].map((key) => SIGNAL_TEXT_KEYS[key]);
 export const FIRST_SCAN_TEXT_INTERVAL_MS = 60000;
 
-/** Delays after “Create to survive!” leaves. The first title plays immediately. */
+/** Subject titles counted from the first QR scan. The opening title is not on this clock. */
 export function firstScanTextTimes(
-  cues = FIRST_SCAN_TEXT_CUES,
+  cues = FIRST_SCAN_TEXT_CUES.slice(1),
   intervalMs = FIRST_SCAN_TEXT_INTERVAL_MS,
 ) {
-  return cues.map((cue, index) => ({ cue, delayMs: intervalMs * index }));
+  return cues.map((cue, index) => ({ cue, delayMs: intervalMs * (index + 1) }));
 }
 
 export const SIGNAL_OSC_ROUTES = [
@@ -99,6 +99,20 @@ export const SIGNAL_OSC_ROUTES = [
   ['/signal/text/dvc', '設計與視覺傳意 / Design and Visual Communication'],
   ['/signal/text/fda', '電影與錄像 / Film and Video Arts'],
 ];
+
+/**
+ * Scheduled eats from every signal page share one slot: how many mice are already eaten.
+ * A repeated slot is the same eat seen from another browser.
+ * @param {Set<number>} seen
+ * @param {{ type?: string, slot?: number }} message
+ */
+export function claimEatSlot(seen, message) {
+  if (!message || message.type !== 'catEat') return true;
+  if (!Number.isInteger(message.slot) || message.slot < 0) return true;
+  if (seen.has(message.slot)) return false;
+  seen.add(message.slot);
+  return true;
+}
 
 /** Button presses are followed by 0 so the next press is a new edge. */
 export function stageSignalOscPackets(message) {

@@ -151,8 +151,9 @@ let showTimerStarting = false;
 let timerPaused = false;
 let timerGeneration = 0;
 let firstDemoCueSent = false;
-let subjectTextsStarted = false;
-let subjectTextTimers = [];
+let firstScanAt = 0;
+let claimedEatSlot = -1;
+const sentSubjectCues = new Set();
 
 function formatClock(totalSeconds) {
   const seconds = Math.max(0, Math.floor(totalSeconds));
@@ -246,7 +247,13 @@ function updateRunMetrics(now = Date.now()) {
     if (stageInCount > 0) {
       waitingForEat = true;
       nextEatAt = now + eatIntervalMs;
-      applyAction(signalControl('eat'));
+      const slot = eatenIds.size;
+      if (slot > claimedEatSlot) {
+        claimedEatSlot = slot;
+        const action = signalControl('eat');
+        action.payload.slot = slot;
+        applyAction(action);
+      }
     } else {
       const missedIntervals = Math.floor((now - nextEatAt) / eatIntervalMs) + 1;
       nextEatAt += missedIntervals * eatIntervalMs;
@@ -309,8 +316,9 @@ function pauseShowTimer() {
   waitingForEat = false;
   stageInCount = 0;
   firstDemoCueSent = false;
-  subjectTextsStarted = false;
-  clearSubjectTextTimers();
+  firstScanAt = 0;
+  claimedEatSlot = -1;
+  sentSubjectCues.clear();
   scannedIds.clear();
   eatenIds.clear();
   renderPendingMice();
@@ -325,25 +333,24 @@ function resetShow() {
   pauseShowTimer();
 }
 
-function clearSubjectTextTimers() {
-  for (const timer of subjectTextTimers) window.clearTimeout(timer);
-  subjectTextTimers = [];
+function sendSubjectText(cue) {
+  if (sentSubjectCues.has(cue)) return;
+  sentSubjectCues.add(cue);
+  signals.send({ type: 'text', cue, hold: 5 });
 }
 
-function scheduleSubjectTexts() {
-  if (subjectTextsStarted) return;
-  subjectTextsStarted = true;
-  clearSubjectTextTimers();
+function updateFirstScanTexts(now = Date.now()) {
+  if (!firstScanAt) return;
+  const elapsedMs = now - firstScanAt;
   for (const { cue, delayMs } of firstScanTextTimes()) {
-    subjectTextTimers.push(window.setTimeout(() => {
-      signals.send({ type: 'text', cue, hold: 5 });
-    }, delayMs));
+    if (elapsedMs >= delayMs) sendSubjectText(cue);
   }
 }
 
 function emitFirstDemoCue() {
   if (firstDemoCueSent) return;
   firstDemoCueSent = true;
+  firstScanAt = Date.now();
   signals.send({ type: 'demoCue' });
 }
 
@@ -356,7 +363,10 @@ root.querySelector('#signal-reset').addEventListener('click', resetShow);
 void refreshRegisteredCount();
 const registeredCountTimer = window.setInterval(() => void refreshRegisteredCount(), 3000);
 window.addEventListener('pagehide', () => window.clearInterval(registeredCountTimer), { once: true });
-const runMetricsTimer = window.setInterval(() => updateRunMetrics(), 250);
+const runMetricsTimer = window.setInterval(() => {
+  updateRunMetrics();
+  updateFirstScanTexts();
+}, 250);
 window.addEventListener('pagehide', () => window.clearInterval(runMetricsTimer), { once: true });
 
 function updateStation(name, connected) {
@@ -421,7 +431,14 @@ const signals = connectStageSignals({
       }
       updateRunMetrics();
     }
-    if (message.type === 'openingWelcomeDone') scheduleSubjectTexts();
+    if (message.type === 'catEat' && Number.isInteger(message.slot) && message.slot > claimedEatSlot) {
+      claimedEatSlot = message.slot;
+      if (eatIntervalMs && runStartedAt && !runFinished) {
+        waitingForEat = true;
+        nextEatAt = Math.max(nextEatAt, Date.now() + eatIntervalMs);
+      }
+    }
+    if (message.type === 'openingWelcomeDone') sendSubjectText('mmpa');
     if (message.type === 'restartAll' || message.type === 'clearScans') pauseShowTimer();
     if (message.type === 'prop' && message.kind === 'box') lightBox();
     if (message.type === 'prop' && (message.kind === 'figure' || message.kind === 'pose')) lightPose();
@@ -464,6 +481,7 @@ admitForm.addEventListener('submit', (event) => {
   if (!action) return;
   applyAction(action);
   admitInput.value = '';
+  admitInput.blur();
 });
 
 root.addEventListener('click', (event) => {

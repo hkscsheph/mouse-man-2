@@ -11,6 +11,7 @@ import { createStagePhoto, DEFAULT_STAGE_UNIFORM_ENABLED } from './stage/stage-p
 import { createFrameRateLimiter } from './stage/frame-rate.js';
 import { createScratchSound } from './stage/stage-sound.js';
 import { connectStageSignals } from './stage/stage-ws.js';
+import { claimEatSlot } from './signal/signal-osc.js';
 import {
   parseMouseFurColorFromQrText,
   parseMouseIdFromQrText,
@@ -356,6 +357,7 @@ function presentOnStage(fig, participant) {
 }
 
 const eatQueue = [];
+const eatSlots = new Set();
 let eating = false;
 let sweeping = false;
 let epoch = 0;
@@ -432,6 +434,7 @@ function restartStage() {
   epoch += 1;
   sweeping = false;
   eatQueue.length = 0;
+  eatSlots.clear();
   pixel.clearMice();
   welcomeArmed = false;
   photo.clearRoster();
@@ -536,6 +539,7 @@ function handleStageMessage(message) {
     return;
   }
   if (message?.type === 'catEat') {
+    if (!claimEatSlot(eatSlots, message)) return;
     eatQueue.push(message);
     void pumpEats();
   }

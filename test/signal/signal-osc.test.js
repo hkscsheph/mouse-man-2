@@ -6,7 +6,7 @@ import test from 'node:test';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket } from 'ws';
-import { CAMERA_NUDGE, firstScanTextTimes, resolveSignalOscUrl, SIGNAL_OSC_UDP_PORT, SIGNAL_OSC_WS_PORT, SIGNAL_TEXT_KEYS, signalActionFromOsc, signalControl, stageSignalOscPackets, stageSignalToOsc } from '../../src/signal/signal-osc.js';
+import { CAMERA_NUDGE, claimEatSlot, firstScanTextTimes, resolveSignalOscUrl, SIGNAL_OSC_UDP_PORT, SIGNAL_OSC_WS_PORT, SIGNAL_TEXT_KEYS, signalActionFromOsc, signalControl, stageSignalOscPackets, stageSignalToOsc } from '../../src/signal/signal-osc.js';
 import { decodeOscPacket } from '../../src/signal/osc-decode.js';
 import { encodeOscMessage } from '../../src/signal/osc-encode.js';
 
@@ -113,7 +113,6 @@ test('maps each signal option onto the same stage message as its button', () => 
     ],
   );
   assert.deepEqual(firstScanTextTimes(), [
-    { cue: 'mmpa', delayMs: 0 },
     { cue: 'msa', delayMs: 60000 },
     { cue: 'ess', delayMs: 120000 },
     { cue: 'dvc', delayMs: 180000 },
@@ -122,7 +121,6 @@ test('maps each signal option onto the same stage message as its button', () => 
   assert.deepEqual(
     firstScanTextTimes().map(({ cue }) => stageSignalOscPackets({ type: 'text', cue, hold: 5 })),
     [
-      [{ address: '/signal/text/mmpa', args: [1] }, { address: '/signal/text/mmpa', args: [0] }],
       [{ address: '/signal/text/msa', args: [1] }, { address: '/signal/text/msa', args: [0] }],
       [{ address: '/signal/text/ess', args: [1] }, { address: '/signal/text/ess', args: [0] }],
       [{ address: '/signal/text/dvc', args: [1] }, { address: '/signal/text/dvc', args: [0] }],
@@ -130,6 +128,15 @@ test('maps each signal option onto the same stage message as its button', () => 
     ],
   );
   assert.equal(signalActionFromOsc('/other/eat', [1]), null);
+});
+
+test('one eat slot is sent once when several signal pages fire together', () => {
+  const seen = new Set();
+  assert.equal(claimEatSlot(seen, { type: 'catEat', slot: 0 }), true);
+  assert.equal(claimEatSlot(seen, { type: 'catEat', slot: 0 }), false);
+  assert.equal(claimEatSlot(seen, { type: 'catEat', slot: 1 }), true);
+  assert.equal(claimEatSlot(seen, { type: 'catEat' }), true);
+  assert.equal(claimEatSlot(seen, { type: 'catEat', id: 'mouse-42' }), true);
 });
 
 test('button vectors keep the on-screen camera step', () => {
