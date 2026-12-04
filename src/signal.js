@@ -5,6 +5,7 @@ import { classPhotoChipRows, registrationMinuteSecond } from './class-photo-slot
 import { listTransferRecords } from './transfer-folder.js';
 
 const DEFAULT_SHOW_MINUTES = 13;
+const DEFAULT_IPCAM_URL = 'rtsp://admin:ictipcam1@192.168.99.71/Streaming/Channels/02';
 
 document.title = 'Stage Signals';
 document.body.classList.add('signal-mode');
@@ -70,7 +71,7 @@ root.innerHTML = `
     </div>
     <form id="signal-ipcam-form">
       <label for="signal-ipcam-url">IP camera address</label>
-      <input id="signal-ipcam-url" type="text" autocomplete="off" placeholder="rtsp://192.168.1.64/stream" spellcheck="false">
+      <input id="signal-ipcam-url" type="text" autocomplete="off" value="${DEFAULT_IPCAM_URL}" placeholder="${DEFAULT_IPCAM_URL}" spellcheck="false">
       <button type="submit">Use stream [Enter]</button>
     </form>
   </section>
@@ -809,10 +810,8 @@ async function useIpcam(raw) {
 }
 
 const queryCam = new URLSearchParams(location.search).get('ipcam')?.trim() || '';
-const savedUrl = localStorage.getItem(URL_KEY) || '';
-if (queryCam) ipcamInput.value = queryCam;
-else if (savedUrl) ipcamInput.value = savedUrl;
-if (queryCam || (localStorage.getItem(SOURCE_KEY) === 'ipcam' && ipcamInput.value)) {
+ipcamInput.value = queryCam || DEFAULT_IPCAM_URL;
+if (queryCam || localStorage.getItem(SOURCE_KEY) === 'ipcam') {
   void useIpcam(ipcamInput.value);
 } else {
   void useWebcam();

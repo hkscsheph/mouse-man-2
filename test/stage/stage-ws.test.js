@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { connectStageWebSocket, createSignalId, isStageSignal } from '../../src/stage/stage-ws.js';
+import { connectStageWebSocket, createSignalId, insertStageSignal, isStageSignal, stageSignalRank } from '../../src/stage/stage-ws.js';
 
 test('creates signal IDs with secure random bytes when randomUUID is unavailable', () => {
   const signalId = createSignalId({
@@ -14,6 +14,27 @@ test('creates signal IDs with secure random bytes when randomUUID is unavailable
 
 test('creates signal IDs when the crypto API is unavailable', () => {
   assert.match(createSignalId(null), /^[a-z0-9]+-[a-z0-9]+$/);
+});
+
+test('scratch is handled before eat, and eat before the other signals', () => {
+  assert.equal(stageSignalRank('scratch'), 0);
+  assert.equal(stageSignalRank('catEat'), 1);
+  assert.ok(stageSignalRank('prop') > stageSignalRank('catEat'));
+  const queue = [];
+  insertStageSignal(queue, { type: 'prop' });
+  insertStageSignal(queue, { type: 'admit' });
+  insertStageSignal(queue, { type: 'catEat' });
+  insertStageSignal(queue, { type: 'camera' });
+  insertStageSignal(queue, { type: 'scratch' });
+  insertStageSignal(queue, { type: 'catEat', id: 'b' });
+  assert.deepEqual(queue.map((message) => message.type === 'catEat' && message.id ? `${message.type}:${message.id}` : message.type), [
+    'scratch',
+    'catEat',
+    'catEat:b',
+    'prop',
+    'admit',
+    'camera',
+  ]);
 });
 
 test('accepts FPS and background effect controls as stage signals', () => {

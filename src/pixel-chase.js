@@ -1553,6 +1553,18 @@ export function createPixelChase(canvas, options = {}) {
     return Boolean(catChase || flyingDrawing || flyingBox || flyingPoster || flyingFigure || flyingNote);
   }
 
+  function preemptCat() {
+    const pending = catChase;
+    catChase = null;
+    catSlide = 0;
+    flyingDrawing = null;
+    flyingBox = null;
+    flyingPoster = null;
+    flyingFigure = null;
+    flyingNote = null;
+    pending?.resolve?.(false);
+  }
+
   function startProp(kind) {
     if (kind === 'drawing') return presentDrawing();
     if (kind === 'box') return presentBox();
@@ -2333,6 +2345,8 @@ export function createPixelChase(canvas, options = {}) {
     listMouseIds,
     closestMouseId,
     eatMouse,
+    catIsBusy: propBusy,
+    preemptCat,
     captureCat,
     captureZoomPlate,
     setCatHidden(hidden) {

@@ -43,6 +43,22 @@ export function createSignalId(cryptoApi = globalThis.crypto) {
  * }} StageWsMessage
  */
 
+/** Scratch first, then eat, then every other show signal. */
+export function stageSignalRank(type) {
+  if (type === 'scratch') return 0;
+  if (type === 'catEat') return 1;
+  return 2;
+}
+
+/** Insert by priority. Equal ranks keep the order they arrived. */
+export function insertStageSignal(queue, message) {
+  const rank = stageSignalRank(message?.type);
+  const index = queue.findIndex((item) => stageSignalRank(item?.type) > rank);
+  if (index < 0) queue.push(message);
+  else queue.splice(index, 0, message);
+  return queue;
+}
+
 export function isStageSignal(message) {
   if (!message || typeof message.type !== 'string') return false;
   if (message.type === 'station') {

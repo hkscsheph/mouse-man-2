@@ -10,7 +10,7 @@ import {
 import { createStagePhoto, DEFAULT_STAGE_UNIFORM_ENABLED } from './stage/stage-photo.js';
 import { createFrameRateLimiter } from './stage/frame-rate.js';
 import { createScratchSound } from './stage/stage-sound.js';
-import { connectStageSignals } from './stage/stage-ws.js';
+import { connectStageSignals, insertStageSignal, stageSignalRank } from './stage/stage-ws.js';
 import { claimEatSlot } from './signal/signal-osc.js';
 import {
   parseMouseFurColorFromQrText,
@@ -435,6 +435,7 @@ function restartStage() {
   sweeping = false;
   eatQueue.length = 0;
   eatSlots.clear();
+  clearSignalQueue();
   pixel.clearMice();
   welcomeArmed = false;
   photo.clearRoster();
@@ -452,6 +453,63 @@ function logStageControl(message) {
   console.log('stage signal', message);
 }
 
+const signalQueue = [];
+let drainingSignals = false;
+let currentSignal = null;
+let signalEpoch = 0;
+
+function nextFrame() {
+  return new Promise((resolve) => requestAnimationFrame(resolve));
+}
+
+function clearSignalQueue() {
+  signalEpoch += 1;
+  signalQueue.length = 0;
+  currentSignal = null;
+}
+
+function interruptRunningSignal(incoming) {
+  if (!currentSignal || currentSignal.type === 'catEat') return;
+  if (stageSignalRank(incoming?.type) >= stageSignalRank(currentSignal.type)) return;
+  if (currentSignal.type !== 'prop') return;
+  const interrupted = currentSignal;
+  currentSignal = null;
+  signalEpoch += 1;
+  pixel.preemptCat();
+  insertStageSignal(signalQueue, interrupted);
+}
+
+function enqueueStageSignal(message) {
+  insertStageSignal(signalQueue, message);
+  interruptRunningSignal(message);
+  void drainSignalQueue();
+}
+
+async function drainSignalQueue() {
+  if (drainingSignals) return;
+  drainingSignals = true;
+  try {
+    while (signalQueue.length) {
+      const message = signalQueue.shift();
+      const epochAtStart = signalEpoch;
+      currentSignal = message;
+      await performQueuedSignal(message, epochAtStart);
+      if (currentSignal === message) currentSignal = null;
+    }
+  } finally {
+    drainingSignals = false;
+    if (signalQueue.length) void drainSignalQueue();
+  }
+}
+
+async function waitUntilCatFree(epochAtStart) {
+  while (pixel.catIsBusy()) {
+    if (signalEpoch !== epochAtStart) return false;
+    await nextFrame();
+  }
+  return signalEpoch === epochAtStart;
+}
+
 function handleStageMessage(message) {
   if (message?.type === 'stageProgress') return;
   if (message?.type === 'stageProgressRequest') {
@@ -459,14 +517,16 @@ function handleStageMessage(message) {
     return;
   }
   logStageControl(message);
-  if (message?.type === 'restartAll') {
+  if (message?.type === 'restartAll' || message?.type === 'clearScans') {
     restartStage();
     return;
   }
-  if (message?.type === 'clearScans') {
-    restartStage();
-    return;
-  }
+  if (message?.type === 'demoCue' || message?.type === 'openingWelcomeDone') return;
+  if (message?.type === 'catEat' && !claimEatSlot(eatSlots, message)) return;
+  enqueueStageSignal(message);
+}
+
+async function performQueuedSignal(message, epochAtStart) {
   if (message?.type === 'catSweep') {
     sweeping = true;
     eatQueue.length = 0;
@@ -474,7 +534,6 @@ function handleStageMessage(message) {
     void pumpEats();
     return;
   }
-  if (message?.type === 'demoCue' || message?.type === 'openingWelcomeDone') return;
   if (message?.type === 'admit') {
     const raw = typeof message.raw === 'string' ? message.raw.trim() : '';
     void admitParticipant(raw || null);
@@ -518,6 +577,7 @@ function handleStageMessage(message) {
     else if (result === 'placed') setStatus('Background item added immediately.');
     else if (result === 'queued') setStatus('Queued. The cat will bring it in next.');
     else setStatus('The cat is busy');
+    if (result === 'started') await waitUntilCatFree(epochAtStart);
     return;
   }
   if (message?.type === 'uniform') {
@@ -539,9 +599,9 @@ function handleStageMessage(message) {
     return;
   }
   if (message?.type === 'catEat') {
-    if (!claimEatSlot(eatSlots, message)) return;
-    eatQueue.push(message);
-    void pumpEats();
+    const ready = await waitUntilCatFree(epochAtStart);
+    if (!ready) return;
+    await eatOne(message);
   }
 }
 
