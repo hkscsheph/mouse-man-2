@@ -113,11 +113,11 @@ test('maps each signal option onto the same stage message as its button', () => 
     ],
   );
   assert.deepEqual(firstScanTextTimes(), [
-    { cue: 'mmpa', delayMs: 60000 },
-    { cue: 'msa', delayMs: 120000 },
-    { cue: 'ess', delayMs: 180000 },
-    { cue: 'dvc', delayMs: 240000 },
-    { cue: 'fda', delayMs: 300000 },
+    { cue: 'mmpa', delayMs: 0 },
+    { cue: 'msa', delayMs: 60000 },
+    { cue: 'ess', delayMs: 120000 },
+    { cue: 'dvc', delayMs: 180000 },
+    { cue: 'fda', delayMs: 240000 },
   ]);
   assert.deepEqual(
     firstScanTextTimes().map(({ cue }) => stageSignalOscPackets({ type: 'text', cue, hold: 5 })),

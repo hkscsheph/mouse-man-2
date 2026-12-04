@@ -58,11 +58,12 @@ const CAMERA_VECTORS = Object.fromEntries(
 export const FIRST_SCAN_TEXT_CUES = ['6', '7', '8', '9', '0'].map((key) => SIGNAL_TEXT_KEYS[key]);
 export const FIRST_SCAN_TEXT_INTERVAL_MS = 60000;
 
+/** Delays after “Create to survive!” leaves. The first title plays immediately. */
 export function firstScanTextTimes(
   cues = FIRST_SCAN_TEXT_CUES,
   intervalMs = FIRST_SCAN_TEXT_INTERVAL_MS,
 ) {
-  return cues.map((cue, index) => ({ cue, delayMs: intervalMs * (index + 1) }));
+  return cues.map((cue, index) => ({ cue, delayMs: intervalMs * index }));
 }
 
 export const SIGNAL_OSC_ROUTES = [

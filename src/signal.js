@@ -151,6 +151,7 @@ let showTimerStarting = false;
 let timerPaused = false;
 let timerGeneration = 0;
 let firstDemoCueSent = false;
+let subjectTextsStarted = false;
 let subjectTextTimers = [];
 
 function formatClock(totalSeconds) {
@@ -224,9 +225,10 @@ function updateRunMetrics(now = Date.now()) {
     eatCountdownEl.textContent = 'Not started';
     return;
   }
-  const elapsedMs = Math.max(0, now - runStartedAt);
-  const remainingMs = Math.max(0, runDurationMs - elapsedMs);
-  timeEl.textContent = `${formatClock(elapsedMs / 1000)} passed / ${formatClock(remainingMs / 1000)} remaining`;
+  const totalSeconds = Math.max(0, Math.round(runDurationMs / 1000));
+  const elapsedSeconds = Math.min(totalSeconds, Math.floor(Math.max(0, now - runStartedAt) / 1000));
+  const remainingSeconds = totalSeconds - elapsedSeconds;
+  timeEl.textContent = `${formatClock(elapsedSeconds)} passed / ${formatClock(remainingSeconds)} remaining`;
 
   if (runFinished) {
     eatCountdownEl.textContent = 'Complete';
@@ -307,6 +309,7 @@ function pauseShowTimer() {
   waitingForEat = false;
   stageInCount = 0;
   firstDemoCueSent = false;
+  subjectTextsStarted = false;
   clearSubjectTextTimers();
   scannedIds.clear();
   eatenIds.clear();
@@ -328,6 +331,8 @@ function clearSubjectTextTimers() {
 }
 
 function scheduleSubjectTexts() {
+  if (subjectTextsStarted) return;
+  subjectTextsStarted = true;
   clearSubjectTextTimers();
   for (const { cue, delayMs } of firstScanTextTimes()) {
     subjectTextTimers.push(window.setTimeout(() => {
@@ -340,7 +345,6 @@ function emitFirstDemoCue() {
   if (firstDemoCueSent) return;
   firstDemoCueSent = true;
   signals.send({ type: 'demoCue' });
-  scheduleSubjectTexts();
 }
 
 runForm.addEventListener('submit', (event) => {
@@ -417,6 +421,7 @@ const signals = connectStageSignals({
       }
       updateRunMetrics();
     }
+    if (message.type === 'openingWelcomeDone') scheduleSubjectTexts();
     if (message.type === 'restartAll' || message.type === 'clearScans') pauseShowTimer();
     if (message.type === 'prop' && message.kind === 'box') lightBox();
     if (message.type === 'prop' && (message.kind === 'figure' || message.kind === 'pose')) lightPose();

@@ -220,6 +220,9 @@ const pixel = createPixelChase(pixelCanvas, {
   getFps: () => stageFps,
   onFps: updateFpsReadout,
   onWelcome: placeWelcome,
+  onOpeningWelcomeDone() {
+    stageSignals.send({ type: 'openingWelcomeDone' });
+  },
   getSize: () => ({
     width: pixelCanvas.clientWidth || window.innerWidth,
     height: pixelCanvas.clientHeight || Math.floor(window.innerHeight * 0.52),
@@ -468,7 +471,7 @@ function handleStageMessage(message) {
     void pumpEats();
     return;
   }
-  if (message?.type === 'demoCue') return;
+  if (message?.type === 'demoCue' || message?.type === 'openingWelcomeDone') return;
   if (message?.type === 'admit') {
     const raw = typeof message.raw === 'string' ? message.raw.trim() : '';
     void admitParticipant(raw || null);

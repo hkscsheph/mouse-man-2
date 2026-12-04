@@ -1368,6 +1368,7 @@ export function createPixelChase(canvas, options = {}) {
     const pending = current?.nextLines ?? [];
     if (!pending.length) {
       if (current?.bringCat) catOnStage = true;
+      if (current?.sequenceCat) options.onOpeningWelcomeDone?.();
       return null;
     }
     const [lines, ...nextLines] = pending;
