@@ -51,7 +51,7 @@ root.innerHTML = `
       ${STATION_NAMES.map((name) => `<li data-station="${name}" data-state="unknown" aria-label="${name}: Unknown">${name}</li>`).join('')}
     </ul>
   </section>
-  <p id="signal-keys">Keys match the stage: <kbd>A</kbd> focuses the id field, <kbd>B</kbd> cycles the stage background, <kbd>D</kbd> demo guest, <kbd>E</kbd> eat, <kbd>Q</kbd> scratch, <kbd>1</kbd>–<kbd>5</kbd> props, <kbd>6</kbd>–<kbd>9</kbd> and <kbd>0</kbd> subject titles, <kbd>U</kbd> uniforms, <kbd>+</kbd>/<kbd>-</kbd> size, arrows move the camera, <kbd>F</kbd> toggles background effects, <kbd>H</kbd> cycles FPS (30/45/60), <kbd>T</kbd> toggles the stage HUD.</p>
+  <p id="signal-keys">Keys match the stage: <kbd>A</kbd> focuses the id field, <kbd>B</kbd> cycles the stage background, <kbd>D</kbd> demo guest, <kbd>E</kbd> eat, <kbd>Q</kbd> scratch and stops the eat timer, <kbd>1</kbd>–<kbd>5</kbd> props, <kbd>6</kbd>–<kbd>9</kbd> and <kbd>0</kbd> subject titles, <kbd>U</kbd> uniforms, <kbd>+</kbd>/<kbd>-</kbd> size, arrows move the camera, <kbd>F</kbd> toggles background effects, <kbd>H</kbd> cycles FPS (30/45/60), <kbd>T</kbd> toggles the stage HUD.</p>
   <form id="signal-admit">
     <label for="signal-id">Participant QR or mouse id</label>
     <input id="signal-id" type="text" autocomplete="off" placeholder="Paste a QR link or mouse id">
@@ -146,6 +146,9 @@ let runDurationMs = 0;
 let eatIntervalMs = 0;
 let nextEatAt = 0;
 let waitingForEat = false;
+let eatTimerStopped = false;
+let scratchOscSent = false;
+let openingCatReady = false;
 let runFinished = false;
 let transferListFailed = false;
 let showTimerStarting = false;
@@ -234,6 +237,8 @@ function updateRunMetrics(now = Date.now()) {
 
   if (runFinished) {
     eatCountdownEl.textContent = 'Complete';
+  } else if (eatTimerStopped) {
+    eatCountdownEl.textContent = 'Stopped';
   } else if (waitingForEat) {
     const untilNextMs = Math.max(0, nextEatAt - now);
     eatCountdownEl.textContent = `Eating · next in ${formatClock(untilNextMs / 1000)}`;
@@ -244,7 +249,7 @@ function updateRunMetrics(now = Date.now()) {
     eatCountdownEl.textContent = stageInCount ? countdown : `Waiting for mice · ${countdown}`;
   }
 
-  if (!runFinished && !waitingForEat && eatIntervalMs && now >= nextEatAt) {
+  if (!runFinished && !eatTimerStopped && openingCatReady && !waitingForEat && eatIntervalMs && now >= nextEatAt) {
     if (stageInCount > 0) {
       waitingForEat = true;
       nextEatAt = now + eatIntervalMs;
@@ -285,6 +290,7 @@ async function startShowTimer() {
     }
     runStartedAt = Date.now();
     timerPaused = false;
+    eatTimerStopped = false;
     runDurationMs = minutes * 60 * 1000;
     eatIntervalMs = registeredCount ? runDurationMs / registeredCount : 0;
     nextEatAt = runStartedAt + eatIntervalMs;
@@ -315,6 +321,9 @@ function pauseShowTimer() {
   nextEatAt = 0;
   runFinished = false;
   waitingForEat = false;
+  eatTimerStopped = false;
+  scratchOscSent = false;
+  openingCatReady = false;
   stageInCount = 0;
   firstDemoCueSent = false;
   firstScanAt = 0;
@@ -332,6 +341,12 @@ function pauseShowTimer() {
 function resetShow() {
   signals.send({ type: 'clearScans' });
   pauseShowTimer();
+}
+
+function stopEatTimer() {
+  eatTimerStopped = true;
+  waitingForEat = false;
+  updateRunMetrics();
 }
 
 function sendSubjectText(cue) {
@@ -432,14 +447,24 @@ const signals = connectStageSignals({
       }
       updateRunMetrics();
     }
-    if (message.type === 'catEat' && Number.isInteger(message.slot) && message.slot > claimedEatSlot) {
+    if (message.type === 'stopEatTimer') stopEatTimer();
+    if (message.type === 'scratch' && message.osc !== false) scratchOscSent = true;
+    if (message.type === 'catEat' && !eatTimerStopped && Number.isInteger(message.slot) && message.slot > claimedEatSlot) {
       claimedEatSlot = message.slot;
       if (eatIntervalMs && runStartedAt && !runFinished) {
         waitingForEat = true;
         nextEatAt = Math.max(nextEatAt, Date.now() + eatIntervalMs);
       }
     }
-    if (message.type === 'openingWelcomeDone') sendSubjectText('mmpa');
+    if (message.type === 'openingWelcomeDone') {
+      if (!timerPaused) {
+        openingCatReady = true;
+        if (eatIntervalMs && runStartedAt && !runFinished && !eatTimerStopped && nextEatAt <= Date.now()) {
+          nextEatAt = Date.now() + eatIntervalMs;
+        }
+      }
+      sendSubjectText('mmpa');
+    }
     if (message.type === 'restartAll' || message.type === 'clearScans') pauseShowTimer();
     if (message.type === 'prop' && message.kind === 'box') lightBox();
     if (message.type === 'prop' && (message.kind === 'figure' || message.kind === 'pose')) lightPose();
@@ -456,7 +481,13 @@ const signals = connectStageSignals({
 signals.send({ type: 'stageProgressRequest' });
 
 function send(payload, label) {
-  signals.send(payload);
+  let message = payload;
+  if (message?.type === 'scratch') {
+    if (scratchOscSent) message = { ...message, osc: false };
+    else message = { ...message, osc: true };
+    scratchOscSent = true;
+  }
+  signals.send(message);
   setStatus(`Sent: ${label}`);
   if (payload?.type === 'admit') {
     const raw = typeof payload.raw === 'string' ? payload.raw.trim() : '';
@@ -582,7 +613,11 @@ window.addEventListener('keydown', (event) => {
     applyAction(signalControl('fps'));
   } else if (key === 'q') {
     event.preventDefault();
-    applyAction(signalControl('scratch'));
+    stopEatTimer();
+    signals.send({ type: 'stopEatTimer' });
+    const action = signalControl('scratch');
+    action.payload.source = 'key';
+    applyAction(action);
   } else if (key === 'e') {
     event.preventDefault();
     applyAction(signalControl('eat'));

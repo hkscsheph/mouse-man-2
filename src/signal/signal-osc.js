@@ -114,6 +114,20 @@ export function claimEatSlot(seen, message) {
   return true;
 }
 
+/**
+ * One /signal/scratch OSC per show. Later scratches still reach the stage.
+ * A scratch already marked osc:false does not use up the single send.
+ * Reset the flag on restart or clearScans.
+ * @param {boolean} alreadySent
+ * @param {{ type?: string, osc?: boolean }} message
+ */
+export function keyScratchForOsc(alreadySent, message) {
+  if (!message || message.type !== 'scratch') return { alreadySent, message };
+  if (message.osc === false) return { alreadySent, message };
+  if (alreadySent) return { alreadySent: true, message: { ...message, osc: false } };
+  return { alreadySent: true, message };
+}
+
 /** Button presses are followed by 0 so the next press is a new edge. */
 export function stageSignalOscPackets(message) {
   const oscMessage = stageSignalToOsc(message);
@@ -138,6 +152,7 @@ export function stageSignalToOsc(message) {
     case 'catSweep':
       return { address: '/signal/sweep', args: [1] };
     case 'scratch':
+      if (message.osc === false) return null;
       return { address: '/signal/scratch', args: [1] };
     case 'restartAll':
       return { address: '/signal/restart', args: [1] };

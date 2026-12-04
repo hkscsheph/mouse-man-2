@@ -10,7 +10,7 @@ import { networkInterfaces } from 'node:os';
 import { WebSocketServer, WebSocket } from 'ws';
 import { decodeOscPacket } from '../src/signal/osc-decode.js';
 import { encodeOscMessage } from '../src/signal/osc-encode.js';
-import { claimEatSlot, SIGNAL_OSC_UDP_PORT, SIGNAL_OSC_WS_PORT, STATION_NAMES, stageSignalOscPackets } from '../src/signal/signal-osc.js';
+import { claimEatSlot, keyScratchForOsc, SIGNAL_OSC_UDP_PORT, SIGNAL_OSC_WS_PORT, STATION_NAMES, stageSignalOscPackets } from '../src/signal/signal-osc.js';
 
 const OSC_PORT = Number(process.env.STAGE_OSC_PORT || SIGNAL_OSC_UDP_PORT);
 const WS_PORT = Number(process.env.STAGE_OSC_WS_PORT || SIGNAL_OSC_WS_PORT);
@@ -56,6 +56,7 @@ function sendOsc(address, args) {
 }
 const stationClients = new Map(STATION_NAMES.map((station) => [station, new Set()]));
 const eatSlots = new Set();
+let keyScratchOscSent = false;
 
 function stationStatus() {
   return {
@@ -98,9 +99,14 @@ wss.on('connection', (socket) => {
       return;
     }
     if (message.type === 'stationStatus') return;
-    if (message.type === 'restartAll' || message.type === 'clearScans') eatSlots.clear();
+    if (message.type === 'restartAll' || message.type === 'clearScans') {
+      eatSlots.clear();
+      keyScratchOscSent = false;
+    }
     if (!claimEatSlot(eatSlots, message)) return;
-    for (const oscMessage of stageSignalOscPackets(message)) {
+    const keyed = keyScratchForOsc(keyScratchOscSent, message);
+    keyScratchOscSent = keyed.alreadySent;
+    for (const oscMessage of stageSignalOscPackets(keyed.message)) {
       sendOsc(oscMessage.address, oscMessage.args);
     }
     broadcast(message);

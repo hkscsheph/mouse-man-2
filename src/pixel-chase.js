@@ -1462,6 +1462,7 @@ export function createPixelChase(canvas, options = {}) {
     propQueue.length = 0;
     if (stageMode) {
       catOnStage = false;
+      catHidden = false;
       welcome = null;
       publishWelcome();
     }

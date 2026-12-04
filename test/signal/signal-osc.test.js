@@ -6,7 +6,7 @@ import test from 'node:test';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket } from 'ws';
-import { CAMERA_NUDGE, claimEatSlot, firstScanTextTimes, resolveSignalOscUrl, SIGNAL_OSC_UDP_PORT, SIGNAL_OSC_WS_PORT, SIGNAL_TEXT_KEYS, signalActionFromOsc, signalControl, stageSignalOscPackets, stageSignalToOsc } from '../../src/signal/signal-osc.js';
+import { CAMERA_NUDGE, claimEatSlot, firstScanTextTimes, keyScratchForOsc, resolveSignalOscUrl, SIGNAL_OSC_UDP_PORT, SIGNAL_OSC_WS_PORT, SIGNAL_TEXT_KEYS, signalActionFromOsc, signalControl, stageSignalOscPackets, stageSignalToOsc } from '../../src/signal/signal-osc.js';
 import { decodeOscPacket } from '../../src/signal/osc-decode.js';
 import { encodeOscMessage } from '../../src/signal/osc-encode.js';
 
@@ -184,6 +184,18 @@ test('maps stage WebSocket signals to the documented OSC routes', () => {
     [{ type: 'hud' }, { address: '/signal/hud', args: [1] }],
   ];
   for (const [stageMessage, expected] of cases) assert.deepEqual(stageSignalToOsc(stageMessage), expected);
+  assert.equal(stageSignalToOsc({ type: 'scratch', osc: false }), null);
+  assert.deepEqual(stageSignalOscPackets({ type: 'scratch', source: 'key', osc: false }), []);
+  assert.deepEqual(keyScratchForOsc(false, { type: 'scratch', source: 'key' }), {
+    alreadySent: true,
+    message: { type: 'scratch', source: 'key' },
+  });
+  assert.equal(keyScratchForOsc(true, { type: 'scratch', source: 'key' }).message.osc, false);
+  const firstScratch = keyScratchForOsc(false, { type: 'scratch' });
+  assert.equal(firstScratch.alreadySent, true);
+  assert.equal(keyScratchForOsc(firstScratch.alreadySent, { type: 'scratch' }).message.osc, false);
+  assert.equal(keyScratchForOsc(false, { type: 'scratch', osc: false }).alreadySent, false);
+  assert.equal(keyScratchForOsc(false, { type: 'scratch' }).message.osc, undefined);
   assert.deepEqual(stageSignalOscPackets({ type: 'scratch' }), [
     { address: '/signal/scratch', args: [1] },
     { address: '/signal/scratch', args: [0] },

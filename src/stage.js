@@ -10,7 +10,7 @@ import {
 import { createStagePhoto, DEFAULT_STAGE_UNIFORM_ENABLED } from './stage/stage-photo.js';
 import { createFrameRateLimiter } from './stage/frame-rate.js';
 import { createScratchSound } from './stage/stage-sound.js';
-import { connectStageSignals, insertStageSignal, stageSignalRank } from './stage/stage-ws.js';
+import { connectStageSignals, createSignalId, insertStageSignal, stageSignalRank } from './stage/stage-ws.js';
 import { claimEatSlot } from './signal/signal-osc.js';
 import {
   parseMouseFurColorFromQrText,
@@ -444,6 +444,9 @@ function restartStage() {
   eatenIds.clear();
   catScratchOverlay?.remove();
   catScratchOverlay = null;
+  catScratchPlaying = false;
+  scratchRun = null;
+  scratchOscSent = false;
   updateCount();
   publishStageProgress('reset');
   setStatus('Stage restarted. Waiting for a signal.');
@@ -510,7 +513,14 @@ async function waitUntilCatFree(epochAtStart) {
   return signalEpoch === epochAtStart;
 }
 
+const seenStageSignals = new Set();
+
 function handleStageMessage(message) {
+  if (message?.signalId) {
+    if (seenStageSignals.has(message.signalId)) return;
+    seenStageSignals.add(message.signalId);
+    setTimeout(() => seenStageSignals.delete(message.signalId), 4000);
+  }
   if (message?.type === 'stageProgress') return;
   if (message?.type === 'stageProgressRequest') {
     publishStageProgress('sync');
@@ -521,7 +531,7 @@ function handleStageMessage(message) {
     restartStage();
     return;
   }
-  if (message?.type === 'demoCue' || message?.type === 'openingWelcomeDone') return;
+  if (message?.type === 'demoCue' || message?.type === 'openingWelcomeDone' || message?.type === 'stopEatTimer') return;
   if (message?.type === 'catEat' && !claimEatSlot(eatSlots, message)) return;
   enqueueStageSignal(message);
 }
@@ -540,6 +550,7 @@ async function performQueuedSignal(message, epochAtStart) {
     return;
   }
   if (message?.type === 'scratch') {
+    if (message.osc !== false) scratchOscSent = true;
     playCatScratch();
     return;
   }
@@ -618,6 +629,8 @@ let uniformsEnabled = DEFAULT_STAGE_UNIFORM_ENABLED;
 let catScratchFrames = null;
 let catScratchPlaying = false;
 let catScratchOverlay = null;
+let scratchRun = null;
+let scratchOscSent = false;
 
 function prepareScratchFrame(source, durationMs) {
   const frame = document.createElement('canvas');
@@ -709,6 +722,12 @@ function placeCatSprite(element, x, y, w, h) {
 }
 
 function playCatScratch() {
+  if (scratchRun) {
+    const run = scratchRun;
+    scratchRun = null;
+    run.handOff();
+    return;
+  }
   if (catScratchPlaying) {
     catScratchPlaying = false;
     catScratchOverlay?.remove();
@@ -773,15 +792,23 @@ function playCatScratch() {
   document.body.append(overlay);
   catScratchOverlay = overlay;
   pixel.setCatHidden(true);
-
   const framesPromise = loadCatScratchFrames().catch(() => null);
   const started = performance.now();
   const shouldRenderFrame = createFrameRateLimiter(() => stageFps);
   let shownFrame = first.frame;
+  const run = {
+    handOff() {
+      paintRunFrame(shownFrame);
+      placeCatSprite(cat, end.x, end.y, end.w, end.h);
+      scene.remove();
+      void startScratchGif(framesPromise, overlay, cat, end.h);
+    },
+  };
+  scratchRun = run;
   const ease = (t) => t * t * (3 - 2 * t);
 
   const approach = (now) => {
-    if (!overlay.isConnected) return;
+    if (scratchRun !== run || !overlay.isConnected) return;
     try {
     if (!shouldRenderFrame(now)) {
       requestAnimationFrame(approach);
@@ -824,14 +851,14 @@ function playCatScratch() {
       requestAnimationFrame(approach);
       return;
     }
-    paintRunFrame(shownFrame);
-    placeCatSprite(cat, end.x, end.y, end.w, end.h);
-    scene.remove();
-    void startScratchGif(framesPromise, overlay, cat, end.h);
+    if (scratchRun !== run) return;
+    scratchRun = null;
+    run.handOff();
     } catch (error) {
       pixel.setCatHidden(false);
       overlay.remove();
       catScratchPlaying = false;
+      scratchRun = null;
       catScratchOverlay = null;
       setStatus('The cat could not zoom in.');
       console.error(error);
@@ -842,6 +869,7 @@ function playCatScratch() {
     pixel.setCatHidden?.(false);
     document.querySelector('.stage-cat-zoom')?.remove();
     catScratchPlaying = false;
+    scratchRun = null;
     catScratchOverlay = null;
     setStatus('The cat could not zoom in.');
     console.error(error);
@@ -1008,6 +1036,9 @@ window.addEventListener('keydown', (event) => {
   }
   if ((event.key === 'q' || event.key === 'Q') && document.activeElement !== admitInput) {
     event.preventDefault();
+    const emitOsc = !scratchOscSent;
+    scratchOscSent = true;
+    stageSignals.send({ type: 'stopEatTimer' });
     void (async () => {
       try {
         await saveScreenCapture('stage', {
@@ -1020,7 +1051,14 @@ window.addEventListener('keydown', (event) => {
       } catch (error) {
         console.error('stage screen capture failed', error);
       }
-      handleStageMessage({ type: 'scratch' });
+      const message = {
+        type: 'scratch',
+        source: 'key',
+        signalId: createSignalId(),
+        ...(emitOsc ? {} : { osc: false }),
+      };
+      handleStageMessage(message);
+      stageSignals.send(message);
     })();
     return;
   }
